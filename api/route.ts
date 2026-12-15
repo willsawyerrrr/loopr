@@ -7,6 +7,7 @@ import {
 } from "../src/route.js";
 import { encodePreview, previewData, renderMapPage } from "../src/preview.js";
 import { putPreview } from "../src/preview-store.js";
+import { log, withTelemetry } from "../src/telemetry.js";
 import { TrailRouterError } from "../src/trailrouter.js";
 
 type Format = "json" | "html" | "gpx";
@@ -106,8 +107,24 @@ async function run(
   format: Format,
   origin: string,
 ): Promise<Response> {
+  const started = performance.now();
+  const attributes = {
+    format,
+    "route.guided": input.waypoints !== undefined || input.heading !== undefined,
+    "route.source": input.workout !== undefined ? "workout" : "distance",
+  };
+  const elapsed = (): number => Math.round(performance.now() - started);
   try {
     const { coordinates, ...result } = await generateRoute(input);
+    log.info("Route generated", {
+      ...attributes,
+      "route.duration_ms": elapsed(),
+      "route.target_km": result.targetDistanceKm,
+      "route.distance_km": result.route.distanceKm,
+      "route.variant": result.variant,
+      "route.trail_router_requests": result.guided?.requests ?? 1,
+      "route.warnings": result.warnings.length,
+    });
     const name = input.title?.trim() || "Runna route";
     const preview = previewData({ ...result, coordinates }, name);
 
@@ -132,6 +149,17 @@ async function run(
       : `${origin}/api/preview?r=${encodePreview(preview)}`;
     return json({ ...result, coordinates, previewUrl }, 200);
   } catch (err) {
+    const failure = {
+      ...attributes,
+      "route.duration_ms": elapsed(),
+      "error.type": err instanceof Error ? err.name : typeof err,
+      "exception.message": String(err),
+    };
+    if (err instanceof RouteInputError || err instanceof RouteParseError) {
+      log.warn("Route request rejected", failure);
+    } else {
+      log.error("Route generation failed", failure);
+    }
     if (err instanceof RouteInputError) return json({ error: err.message }, 400);
     if (err instanceof RouteParseError) {
       return json({ error: err.message, detail: err.detail }, 422);
@@ -143,7 +171,7 @@ async function run(
   }
 }
 
-export async function POST(request: Request): Promise<Response> {
+export const POST = withTelemetry(async (request) => {
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -194,9 +222,9 @@ export async function POST(request: Request): Promise<Response> {
     format,
     url.origin,
   );
-}
+});
 
-export async function GET(request: Request): Promise<Response> {
+export const GET = withTelemetry(async (request) => {
   const url = new URL(request.url);
   const params = url.searchParams;
   const format = asFormat(params.get("format"));
@@ -236,4 +264,4 @@ export async function GET(request: Request): Promise<Response> {
     format,
     url.origin,
   );
-}
+});

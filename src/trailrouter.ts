@@ -1,4 +1,5 @@
 import { DEFAULTS } from "./config.js";
+import { withSpan } from "./telemetry.js";
 
 const ENDPOINT = "https://trailrouter.com/ors/experimentalroutes";
 const USER_AGENT = "loopr (personal use)";
@@ -119,10 +120,16 @@ export async function fetchRoutes(
 ): Promise<TrailRouterRoute[]> {
   let response: Response;
   try {
-    response = await fetchImpl(buildUrl(q), {
-      headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
-      ...(q.signal ? { signal: q.signal } : {}),
-    });
+    const url = buildUrl(q);
+    response = await withSpan(
+      "GET Trail Router",
+      { "http.request.method": "GET", "server.address": new URL(url).hostname },
+      () =>
+        fetchImpl(url, {
+          headers: { "User-Agent": USER_AGENT, Accept: "application/json" },
+          ...(q.signal ? { signal: q.signal } : {}),
+        }),
+    );
   } catch (cause) {
     throw new TrailRouterError("Trail Router request failed", null, String(cause));
   }

@@ -80,6 +80,23 @@ The short `previewUrl` needs a Redis-compatible KV store — add **Upstash for
 Redis** (free) from the Vercel dashboard and connect it to the project. Without
 it the code falls back to a long inline preview link.
 
+## Telemetry
+
+The API exports OpenTelemetry traces and logs (OTLP/HTTP protobuf) to Grafana
+Cloud as `service.namespace=loopr`, `service.name=api`. Each request is a server
+span continuing any incoming `traceparent`, with a child span per Trail Router
+call; logs record route generation outcomes and timings and Upstash errors,
+carrying the trace and span IDs. Export is off unless these are set on the
+Vercel project:
+
+- `OTEL_EXPORTER_OTLP_ENDPOINT` — `https://otlp-gateway-prod-<region>.grafana.net/otlp`
+- `OTEL_EXPORTER_OTLP_HEADERS` — `Authorization=Basic <base64 instanceId:token>`
+- `OTEL_EXPORTER_OTLP_PROTOCOL` — `http/protobuf`
+
+`deployment.environment` comes from `VERCEL_ENV` and `service.version` from
+`VERCEL_GIT_COMMIT_SHA`. View traces in Grafana's Explore → Tempo and logs in
+Explore → Loki (`{service_namespace="loopr"}`).
+
 ## Attribution
 
 Routes via Trail Router, map data © OpenStreetMap contributors, ODbL.
