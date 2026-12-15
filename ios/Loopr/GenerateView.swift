@@ -14,7 +14,7 @@ struct GenerateView: View {
     @State private var usedStart: ResolvedStart?
     @State private var showShape = false
 
-    private let service = RouteService()
+    private let service = RouteService.traced()
 
     private enum Phase {
         case idle
@@ -98,6 +98,7 @@ struct GenerateView: View {
                 let points = response.resolvedPoints()
                 phase = points.isEmpty ? .failed("The route had no geometry.") : .done(response, points)
             } catch {
+                Log.error("Route generation failed", error: error)
                 phase = .failed(error.localizedDescription)
             }
         }

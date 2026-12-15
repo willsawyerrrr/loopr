@@ -14,6 +14,7 @@ enum MorningRefresh {
     /// Asks for notification permission and, if granted, turns the refresh on.
     static func enable() async -> Bool {
         let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
+        Log.info("Morning refresh toggled", attributes: ["granted": .bool(granted)])
         UserDefaults.standard.set(granted, forKey: enabledKey)
         await schedule()
         return granted
@@ -25,17 +26,30 @@ enum MorningRefresh {
         guard isEnabled else { return }
         let request = BGAppRefreshTaskRequest(identifier: identifier)
         request.earliestBeginDate = RunPlan.nextMorning(after: .now)
-        try? await BGTaskScheduler.shared.submitTaskRequest(request)
+        do {
+            try await BGTaskScheduler.shared.submitTaskRequest(request)
+        } catch {
+            Log.error("Morning refresh scheduling failed", error: error)
+        }
     }
 
     /// Generates the route for today's run (or the next one) if it is missing, and notifies.
     static func perform() async {
         guard isEnabled else { return }
-        defer { await schedule() }
+        defer {
+            await schedule()
+            await Task.detached { Telemetry.flush() }.value
+        }
         guard RunCalendar.access == .granted, let run = RunCalendar.upcomingRuns()?.first,
-            RouteStore.route(forEventKey: run.key) == nil,
-            let route = try? await RunPreparation.prepare(run, background: true)
-        else { return }
+            RouteStore.route(forEventKey: run.key) == nil
+        else { return Log.info("Morning refresh had nothing to prepare") }
+        let route: SavedRoute
+        do {
+            route = try await RunPreparation.prepare(run, background: true)
+        } catch {
+            return Log.error("Morning refresh failed", error: error)
+        }
+        Log.info("Morning refresh prepared a route", attributes: ["route.distance_km": .double(route.distanceKm)])
         let content = UNMutableNotificationContent()
         content.title = "Route ready: \(run.title) · \(RouteFormat.distance(km: route.distanceKm))"
         content.sound = .default

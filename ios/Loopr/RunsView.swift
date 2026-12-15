@@ -219,6 +219,7 @@ struct RunDetailView: View {
             do {
                 _ = try await RunPreparation.prepare(run, regenerate: regenerate, shape: shape)
             } catch {
+                Log.error("Run route generation failed", error: error)
                 errorMessage = error.localizedDescription
             }
             generating = false

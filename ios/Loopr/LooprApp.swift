@@ -6,6 +6,8 @@ struct LooprApp: App {
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
+        Telemetry.bootstrap(namespace: "loopr", service: "ios")
+        Log.info("Launched")
         LooprShortcuts.updateAppShortcutParameters()
     }
 

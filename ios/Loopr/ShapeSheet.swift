@@ -206,6 +206,7 @@ struct ShapeSheet: View {
             fallback = try await StartResolver(timeout: .seconds(5)).resolve { try await LocationProvider().currentPoint() }
             failure = nil
         } catch {
+            Log.warning("Start lookup failed", attributes: ["error": .string(String(describing: type(of: error)))])
             failure = error.localizedDescription
         }
     }
