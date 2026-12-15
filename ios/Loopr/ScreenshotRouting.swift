@@ -15,7 +15,7 @@ enum ScreenshotRouting {
             rewrite = { _ in await WorkoutRewriter.rewrite(lines: lines) }
         }
         return ScreenshotRoutePipeline(
-            service: RouteService(timeout: timeout),
+            service: .traced(timeout: timeout),
             hillsPreference: defaults.double(forKey: "hillsPreference"),
             greenPreference: defaults.double(forKey: "greenPreference"),
             paces: PaceStore().paces,

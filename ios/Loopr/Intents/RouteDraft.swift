@@ -52,7 +52,7 @@ enum RouteGenerator {
             greenPreference: defaults.double(forKey: "greenPreference")
         )
         if regenerate { request = request.regenerated() }
-        let response = try await RouteService(timeout: 25).generate(request)
+        let response = try await RouteService.traced(timeout: 25).generate(request)
         return try await draft(from: response, targetKm: targetKm, start: start)
     }
 

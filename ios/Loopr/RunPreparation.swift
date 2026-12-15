@@ -26,7 +26,7 @@ enum RunPreparation {
         )
         request = shape.applied(to: request)
         if regenerate { request = request.regenerated() }
-        let response = try await RouteService(timeout: background ? 25 : 60).generate(request)
+        let response = try await RouteService.traced(timeout: background ? 25 : 60).generate(request)
         let points = response.resolvedPoints()
         guard !points.isEmpty else { throw RouteDraftError.noGeometry }
         return RouteStore.save(response: response, points: points, name: run.title, eventKey: run.key, shape: shape, startLabel: start.label)

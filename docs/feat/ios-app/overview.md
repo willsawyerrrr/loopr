@@ -306,6 +306,22 @@ sent as written, without a rewrite.
 - The rewrite fallback and the intent's background timing were not run on a
   device.
 
+## Telemetry
+
+`Loopr/Telemetry/` is a verbatim copy of the platform Swift template
+([`templates/swift`](https://github.com/willsawyerrrr/platform/tree/main/templates/swift));
+change it there. `LooprApp.init` bootstraps it as `service.namespace=loopr`,
+`service.name=ios`, exporting OpenTelemetry logs and traces to the telemetry
+relay, flushed when the app enters the background and after a morning
+refresh. Every `RouteService` the app builds comes from `RouteService.traced`
+(`RouteTelemetry`): each `POST /api/route` runs in a `route.generate` span with
+a client span carrying `traceparent`, and logs its outcome with the kind
+(distance or workout), requested, target and generated distances, pin and
+heading use, status and duration, never coordinates or places. Failures in
+the UI, the morning refresh and the route store are logged through `Log`.
+View them in Grafana's Explore → Loki (`{service_namespace="loopr",
+service_name="ios"}`) and Tempo.
+
 ## Run it
 
 ```sh

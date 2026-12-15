@@ -97,6 +97,12 @@ Vercel project:
 `VERCEL_GIT_COMMIT_SHA`. View traces in Grafana's Explore → Tempo and logs in
 Explore → Loki (`{service_namespace="loopr"}`).
 
+The iOS app (`service.name=ios`) sends its logs and traces to the telemetry
+relay (`https://telemetry.willsawyerrrr.dev`), which forwards them to Grafana
+Cloud; it holds no credentials. Each route request is a `route.generate` span
+whose client span sends `traceparent`, so the API's spans join the app's trace.
+Set `TelemetryEndpoint` in `ios/project.yml` to an empty string to turn it off.
+
 ## Attribution
 
 Routes via Trail Router, map data © OpenStreetMap contributors, ODbL.

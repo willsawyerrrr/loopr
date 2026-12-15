@@ -47,6 +47,7 @@ final class ScreenshotRouteModel {
             statedRunKm = recognised.workout.statedRunKm
             await generate(rewriting: lines)
         } catch {
+            Log.error("Screenshot recognition failed", error: error)
             text = ""
             phase = .failed(error.localizedDescription)
         }
@@ -64,13 +65,14 @@ final class ScreenshotRouteModel {
         do {
             let start = try await currentStart().point
             let defaults = UserDefaults.standard
-            let response = try await RouteService().generate(
+            let response = try await RouteService.traced().generate(
                 RouteRequest(
                     targetDistanceKm: manualKm, startLongitude: start.longitude, startLatitude: start.latitude,
                     hillsPreference: defaults.double(forKey: "hillsPreference"),
                     greenPreference: defaults.double(forKey: "greenPreference")))
             show(response, notes: [])
         } catch {
+            Log.error("Manual screenshot route failed", error: error)
             phase = .failed(error.localizedDescription)
         }
     }
@@ -94,6 +96,7 @@ final class ScreenshotRouteModel {
                 phase = .needsDistance(problems: request.problems)
             }
         } catch {
+            Log.error("Screenshot route failed", error: error)
             phase = .failed(error.localizedDescription)
         }
     }

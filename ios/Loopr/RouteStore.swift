@@ -11,6 +11,8 @@ enum RouteStore {
         do {
             return try SavedRoute.makeContainer()
         } catch {
+            Log.fault("Could not open the route store", error: error)
+            Telemetry.flush()
             fatalError("Could not open the route store: \(error)")
         }
     }()
@@ -41,7 +43,7 @@ enum RouteStore {
             )
             container.mainContext.insert(route)
         }
-        try? container.mainContext.save()
+        persist("save")
         let entity = RouteEntity(route)
         Task { try? await CSSearchableIndex.default().indexAppEntities([entity]) }
         LooprShortcuts.updateAppShortcutParameters()
@@ -57,9 +59,17 @@ enum RouteStore {
     static func delete(_ route: SavedRoute) {
         let id = route.id
         container.mainContext.delete(route)
-        try? container.mainContext.save()
+        persist("delete")
         Task { try? await CSSearchableIndex.default().deleteAppEntities(identifiedBy: [id], ofType: RouteEntity.self) }
         LooprShortcuts.updateAppShortcutParameters()
+    }
+
+    private static func persist(_ operation: String) {
+        do {
+            try container.mainContext.save()
+        } catch {
+            Log.error("Route store \(operation) failed", error: error)
+        }
     }
 
     static func allRoutes() -> [SavedRoute] {
