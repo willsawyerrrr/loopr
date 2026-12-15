@@ -1,5 +1,6 @@
 import { decodePreview, renderMapPage } from "../src/preview.js";
 import { getPreview } from "../src/preview-store.js";
+import { withTelemetry } from "../src/telemetry.js";
 
 function page(body: string, status: number): Response {
   return new Response(body, {
@@ -23,7 +24,7 @@ function errorPage(message: string, status: number): Response {
  * (the fallback used when no store is configured). Neither makes a Trail
  * Router call — the map is exactly the route `/api/route` returned.
  */
-export async function GET(request: Request): Promise<Response> {
+export const GET = withTelemetry(async (request) => {
   const params = new URL(request.url).searchParams;
   const id = params.get("id");
   const token = params.get("r");
@@ -44,4 +45,4 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   return errorPage("Missing preview id.", 400);
-}
+});

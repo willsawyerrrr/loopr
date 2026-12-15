@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { Redis } from "@upstash/redis";
 import type { PreviewData } from "./preview.js";
+import { log } from "./telemetry.js";
 
 const REST_URL = process.env["KV_REST_API_URL"] ?? process.env["UPSTASH_REDIS_REST_URL"];
 const REST_TOKEN =
@@ -30,7 +31,8 @@ export async function putPreview(data: PreviewData): Promise<string | null> {
   try {
     await redis.set(key(id), data, { ex: TTL_SECONDS });
     return id;
-  } catch {
+  } catch (err) {
+    log.error("Upstash preview write failed", { "exception.message": String(err) });
     return null;
   }
 }
@@ -40,7 +42,8 @@ export async function getPreview(id: string): Promise<PreviewData | null> {
   if (!redis || !ID.test(id)) return null;
   try {
     return (await redis.get<PreviewData>(key(id))) ?? null;
-  } catch {
+  } catch (err) {
+    log.error("Upstash preview read failed", { "exception.message": String(err) });
     return null;
   }
 }
