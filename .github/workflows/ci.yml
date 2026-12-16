@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A push to `main` never cancels the run before it, whose Grafana apply may be mid-flight.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -99,10 +104,17 @@ jobs:
           python-version: "3.x"
       - uses: pre-commit/action@v3.0.1
 
+  grafana:
+    uses: willsawyerrrr/platform/.github/workflows/terraform-grafana.yml@main
+    with:
+      workspace: loopr-grafana
+    secrets:
+      OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+
   ci-status:
     name: CI Status
     if: always()
-    needs: [check, routekit, changes, build-ios, pre-commit]
+    needs: [check, routekit, changes, build-ios, pre-commit, grafana]
     runs-on: ubuntu-latest
     steps:
       # `build-ios` is skipped when a change leaves the iOS app untouched;

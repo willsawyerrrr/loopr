@@ -15,6 +15,8 @@ closest to the target distance; a native SwiftUI iOS 27 app drives it.
   also logs one `request completed` record per request; log via `log`; a
   no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, see `README.md`).
 - `test/` — Vitest suites, one per `src/` module.
+- `grafana/` — Terraform for the `api` and `ios` Grafana dashboards and alerts
+  (applied by CI on merge, never locally; see `README.md#telemetry`).
 - `ios/` — XcodeGen app (`project.yml`), `Loopr/` UI, `RouteKit/` shared Swift
   package with its own tests.
 - `docs/feat/ios-app/overview.md` — iOS app design; `docs/brand/` — icon source.
@@ -30,8 +32,8 @@ closest to the target distance; a native SwiftUI iOS 27 app drives it.
 - CI, local development and TestFlight all build with Xcode 27.2
   (`.xcode-version`, which sets CI's `DEVELOPER_DIR`; platform's TestFlight
   workflow pins the same version, so bump them together).
-- CI (`.github/workflows/ci.yml`) runs `check`, `routekit`, `build-ios` and
-  `pre-commit`; the aggregate `CI Status` job is the only check `main`
+- CI (`.github/workflows/ci.yml`) runs `check`, `routekit`, `build-ios`,
+  `pre-commit` and `grafana` (plan on pull requests, apply on `main`); the aggregate `CI Status` job is the only check `main`
   requires. Add new CI jobs to its `needs`. `build-ios` generates the project,
   builds the app for the simulator and runs `LooprTests`; it runs only when a
   change touches `ios/`, `.xcode-version` or `ci.yml` (`changes` decides) and

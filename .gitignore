@@ -10,3 +10,6 @@ xcuserdata/
 DerivedData/
 .DS_Store
 ios/build/
+
+# Terraform
+.terraform/
