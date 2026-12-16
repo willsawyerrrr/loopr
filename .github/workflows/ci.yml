@@ -20,12 +20,75 @@ jobs:
 
   routekit:
     runs-on: xcode-27
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app
     steps:
       - uses: actions/checkout@v7
+      - name: Select Xcode
+        run: echo "DEVELOPER_DIR=/Applications/Xcode_$(cat .xcode-version).app" >> "$GITHUB_ENV"
       - run: swift test
         working-directory: ios/RouteKit
+
+  # Whether this push/PR touches the iOS app, so `build-ios` can still report a
+  # definitive result (`skipped` counts as passing) on every run rather than
+  # being gated at the workflow level, which would leave `ci-status` waiting
+  # on a check that never started.
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ios: ${{ steps.filter.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            ios:
+              - 'ios/**'
+              - '.xcode-version'
+              - '.github/workflows/ci.yml'
+
+  build-ios:
+    needs: [changes]
+    if: ${{ needs.changes.outputs.ios == 'true' }}
+    runs-on: xcode-27
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select Xcode
+        run: echo "DEVELOPER_DIR=/Applications/Xcode_$(cat ../.xcode-version).app" >> "$GITHUB_ENV"
+      - uses: willsawyerrrr/platform/.github/actions/xcode-cache@main
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      # The generated project and Info.plist are not committed; project.yml is
+      # the source of truth.
+      - name: Generate the Xcode project
+        run: xcodegen generate
+      - name: Pick a simulator
+        id: sim
+        run: |
+          # An iPhone on the newest iOS runtime, which meets the deployment target.
+          udid=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[]
+              | {version: (.key | capture("[.]iOS-(?<major>[0-9]+)-(?<minor>[0-9]+)")
+                           | [.major, .minor] | map(tonumber)),
+                 udid: (.value[] | select(.name | test("^iPhone")) | .udid)}]
+            | max_by(.version).udid // empty')
+          test -n "$udid" || { echo "no iPhone simulator available"; exit 1; }
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      # One `xcodebuild test` builds the app and runs `LooprTests` in a single pass.
+      - name: Build and test
+        run: |
+          xcodebuild \
+            -project Loopr.xcodeproj \
+            -scheme Loopr \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            test
 
   pre-commit:
     runs-on: ubuntu-latest
@@ -39,9 +102,11 @@ jobs:
   ci-status:
     name: CI Status
     if: always()
-    needs: [check, routekit, pre-commit]
+    needs: [check, routekit, changes, build-ios, pre-commit]
     runs-on: ubuntu-latest
     steps:
+      # `build-ios` is skipped when a change leaves the iOS app untouched;
+      # `skipped` passes, so only failures and cancellations fail the run.
       - name: Fail if any job failed or was cancelled
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1

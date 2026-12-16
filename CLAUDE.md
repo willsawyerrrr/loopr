@@ -26,9 +26,15 @@ closest to the target distance; a native SwiftUI iOS 27 app drives it.
   ignores Node major bumps.
 - `cd ios/RouteKit && swift test` — RouteKit tests.
 - `cd ios && xcodegen generate` — regenerate the uncommitted `.xcodeproj`.
-- CI (`.github/workflows/ci.yml`) runs `check`, `routekit` and `pre-commit`;
-  the aggregate `CI Status` job is the only check `main` requires. Add new
-  CI jobs to its `needs`. `main`'s ruleset also requires a pull request
+- CI, local development and TestFlight all build with Xcode 27.2
+  (`.xcode-version`, which sets CI's `DEVELOPER_DIR`; platform's TestFlight
+  workflow pins the same version, so bump them together).
+- CI (`.github/workflows/ci.yml`) runs `check`, `routekit`, `build-ios` and
+  `pre-commit`; the aggregate `CI Status` job is the only check `main`
+  requires. Add new CI jobs to its `needs`. `build-ios` generates the project,
+  builds the app for the simulator and runs `LooprTests`; it runs only when a
+  change touches `ios/`, `.xcode-version` or `ci.yml` (`changes` decides) and
+  counts as passing when skipped. `main`'s ruleset also requires a pull request
   (squash merges only) and blocks force pushes and deletion.
 
 ## Conventions
