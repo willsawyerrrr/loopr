@@ -121,9 +121,15 @@ export async function fetchRoutes(
   let response: Response;
   try {
     const url = buildUrl(q);
+    const { hostname } = new URL(url);
+    // Named by host, never the URL: its query string would give span metrics a series per request.
     response = await withSpan(
-      "GET Trail Router",
-      { "http.request.method": "GET", "server.address": new URL(url).hostname },
+      `GET ${hostname}`,
+      {
+        "http.request.method": "GET",
+        "server.address": hostname,
+        "peer.service": hostname,
+      },
       () =>
         fetchImpl(url, {
           headers: { "User-Agent": USER_AGENT, Accept: "application/json" },

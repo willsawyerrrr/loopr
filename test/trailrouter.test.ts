@@ -1,4 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
+
+const withSpan = vi.hoisted(() =>
+  vi.fn((_name: string, _attributes: object, fn: () => Promise<unknown>) => fn()),
+);
+vi.mock("../src/telemetry.js", () => ({ withSpan }));
+
 import {
   fetchRoutes,
   pickBest,
@@ -92,6 +98,20 @@ describe("fetchRoutes — request construction", () => {
     expect(opts?.headers).toMatchObject({
       "User-Agent": "loopr (personal use)",
     });
+  });
+
+  it("names its span by method and host, keeping the path and query string out", async () => {
+    await fetchRoutes(QUERY, mockFetch(SAMPLE_RESPONSE) as unknown as typeof fetch);
+
+    expect(withSpan).toHaveBeenLastCalledWith(
+      "GET trailrouter.com",
+      {
+        "http.request.method": "GET",
+        "server.address": "trailrouter.com",
+        "peer.service": "trailrouter.com",
+      },
+      expect.any(Function),
+    );
   });
 });
 

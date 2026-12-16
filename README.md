@@ -84,8 +84,9 @@ it the code falls back to a long inline preview link.
 
 The API exports OpenTelemetry traces and logs (OTLP/HTTP protobuf) to Grafana
 Cloud as `service.namespace=loopr`, `service.name=api`. Each request is a server
-span continuing any incoming `traceparent`, with a child span per Trail Router
-call; logs record route generation outcomes and timings and Upstash errors,
+span continuing any incoming `traceparent`, with a child client span per Trail
+Router call named `GET <host>` (never the URL's path or query) and carrying
+`peer.service` and `server.address`, the host; logs record route generation outcomes and timings and Upstash errors,
 carrying the trace and span IDs. Every request also logs one `request completed`
 record: `http.request.method`, `http.route` (the function path, never the
 query), `http.response.status_code` and `duration_ms`, at `INFO`, `WARN` for 4xx
