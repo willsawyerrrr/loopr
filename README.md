@@ -86,16 +86,21 @@ The API exports OpenTelemetry traces and logs (OTLP/HTTP protobuf) to Grafana
 Cloud as `service.namespace=loopr`, `service.name=api`. Each request is a server
 span continuing any incoming `traceparent`, with a child span per Trail Router
 call; logs record route generation outcomes and timings and Upstash errors,
-carrying the trace and span IDs. Export is off unless these are set on the
+carrying the trace and span IDs. Every request also logs one `request completed`
+record: `http.request.method`, `http.route` (the function path, never the
+query), `http.response.status_code` and `duration_ms`, at `INFO`, `WARN` for 4xx
+or `ERROR` for 5xx and thrown errors. Export is off unless these are set on the
 Vercel project:
 
 - `OTEL_EXPORTER_OTLP_ENDPOINT` — `https://otlp-gateway-prod-<region>.grafana.net/otlp`
 - `OTEL_EXPORTER_OTLP_HEADERS` — `Authorization=Basic <base64 instanceId:token>`
 - `OTEL_EXPORTER_OTLP_PROTOCOL` — `http/protobuf`
 
-`deployment.environment` comes from `VERCEL_ENV` and `service.version` from
-`VERCEL_GIT_COMMIT_SHA`. View traces in Grafana's Explore → Tempo and logs in
-Explore → Loki (`{service_namespace="loopr"}`).
+`deployment.environment` and `deployment.environment.name` come from
+`VERCEL_ENV` and `service.version` from `VERCEL_GIT_COMMIT_SHA`. View traces in
+Grafana's Explore → Tempo and logs in Explore → Loki
+(`{service_namespace="loopr"}`; requests:
+`{service_namespace="loopr", service_name="api"} |= "request completed"`).
 
 The iOS app (`service.name=ios`) sends its logs and traces to the telemetry
 relay (`https://telemetry.willsawyerrrr.dev`), which forwards them to Grafana

@@ -11,8 +11,8 @@ closest to the target distance; a native SwiftUI iOS 27 app drives it.
 - `api/` — Vercel handlers (`route.ts`, `preview.ts`).
 - `src/` — route generation: workout parsing, Trail Router client, guided
   (pins/heading) tuning, variants, GPX, preview rendering and store, and
-  `telemetry.ts` (OpenTelemetry: wrap each handler in `withTelemetry`, log via
-  `log`; a no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, see `README.md`).
+  `telemetry.ts` (OpenTelemetry: wrap each handler in `withTelemetry`, which
+  also logs one `request completed` record per request; log via `log`; a no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, see `README.md`).
 - `test/` — Vitest suites, one per `src/` module.
 - `ios/` — XcodeGen app (`project.yml`), `Loopr/` UI, `RouteKit/` shared Swift
   package with its own tests.

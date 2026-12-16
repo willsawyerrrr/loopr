@@ -32,6 +32,7 @@ const flush = ((): (() => Promise<void>) | null => {
     "service.namespace": "loopr",
     [ATTR_SERVICE_NAME]: "api",
     "deployment.environment": process.env["VERCEL_ENV"] ?? "development",
+    "deployment.environment.name": process.env["VERCEL_ENV"] ?? "development",
     ...(process.env["VERCEL_GIT_COMMIT_SHA"]
       ? { [ATTR_SERVICE_VERSION]: process.env["VERCEL_GIT_COMMIT_SHA"] }
       : {}),
@@ -105,9 +106,11 @@ export function withSpan<T>(
 }
 
 /**
- * Wraps `handler` in a server span continuing any incoming `traceparent`, and
- * flushes telemetry with `waitUntil` once the response is ready. Returns
- * `handler` unchanged when telemetry is off.
+ * Wraps `handler` in a server span continuing any incoming `traceparent`, logs
+ * one `request completed` record per request (method, route, status and
+ * duration; never the query, headers or body), and flushes telemetry with
+ * `waitUntil` once the response is ready. Returns `handler` unchanged when
+ * telemetry is off.
  */
 export function withTelemetry(handler: Handler): Handler {
   if (!flush) return handler;
@@ -123,16 +126,26 @@ export function withTelemetry(handler: Handler): Handler {
       },
       parent,
       async (span) => {
+        const start = performance.now();
+        let status = 500;
         try {
           const response = await handler(request);
-          span.setAttribute("http.response.status_code", response.status);
-          if (response.status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
+          status = response.status;
+          span.setAttribute("http.response.status_code", status);
+          if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR });
           return response;
         } catch (err) {
           span.recordException(err as Error);
           span.setStatus({ code: SpanStatusCode.ERROR });
           throw err;
         } finally {
+          const level = status >= 500 ? "error" : status >= 400 ? "warn" : "info";
+          log[level]("request completed", {
+            "http.request.method": request.method,
+            "http.route": path,
+            "http.response.status_code": status,
+            duration_ms: Math.round(performance.now() - start),
+          });
           span.end();
           waitUntil(exportFlush());
         }
