@@ -319,6 +319,9 @@ a client span carrying `traceparent`, and logs its outcome with the kind
 (distance or workout), requested, target and generated distances, pin and
 heading use, status and duration, never coordinates or places. Failures in
 the UI, the morning refresh and the route store are logged through `Log`.
+MetricKit crash, hang, CPU, disk-write and slow-launch diagnostics are
+reported as log records (`event.name` `app.crash`, `app.hang`, …) with
+unsymbolicated stack traces, usually at the next launch.
 View them in Grafana's Explore → Loki (`{service_namespace="loopr",
 service_name="ios"}`) and Tempo.
 
