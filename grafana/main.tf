@@ -39,3 +39,12 @@ module "service" {
   kind              = each.value
   folder_uid        = "services"
 }
+
+module "app" {
+  source = "git::https://github.com/willsawyerrrr/platform.git//terraform/modules/grafana-app?ref=main"
+
+  service_namespace = "loopr"
+  title             = "Loopr"
+  services          = local.services
+  folder_uid        = "services"
+}
