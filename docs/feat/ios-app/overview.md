@@ -404,6 +404,8 @@ xcodebuild test -project Loopr.xcodeproj -scheme Loopr \
   -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
 
+CI's `build-ios` job runs the same build and tests on every change to `ios/`.
+
 The EventKit adapter is a thin wrapper over that logic and is not unit-tested.
 Voice invocation, background location inside an intent, calendar access and
 background refresh only behave like production on a device; check them there
