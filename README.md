@@ -110,6 +110,14 @@ MetricKit crashes and hangs arrive as log records, usually at the next launch
 (`event_name="app.crash"` or `"app.hang"`). Set `TelemetryEndpoint` in
 `ios/project.yml` to an empty string to turn it off.
 
+`grafana/` holds the dashboards and alerts, built with platform's
+[`grafana-service`](https://github.com/willsawyerrrr/platform/blob/main/docs/terraform.md)
+module (HCP Terraform workspace `loopr-grafana`): `api`, with production
+error-ratio and p95-latency alerts, and the native `ios`. CI's `grafana` job
+plans on pull requests and applies on merges to `main`; plan locally with
+`~/willsawyerrrr.dev/platform/main/scripts/load-env ~/willsawyerrrr.dev/.env -- terraform -chdir=grafana plan`
+and never apply outside CI.
+
 ## Attribution
 
 Routes via Trail Router, map data © OpenStreetMap contributors, ODbL.
