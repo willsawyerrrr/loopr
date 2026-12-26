@@ -63,8 +63,8 @@ that exact route on OpenStreetMap. `?format=gpx` returns the file directly;
 A native iOS app in `ios/` reads the subscribed Runna calendar, lists your
 upcoming runs, and generates, views, saves and exports a route for each from
 this endpoint. It can also prepare the next route each morning and notify you.
-You import the GPX in the Runna app (planned workout → Add Route → file
-picker). It also makes a route from a screenshot of a Runna workout — from the
+You share the GPX to the Runna app, then attach it there (planned workout → Add
+Route → Custom GPX). It also makes a route from a screenshot of a Runna workout — from the
 app, or from the Shortcuts app via Back Tap or the Action Button. See
 `docs/feat/ios-app/overview.md`.
 

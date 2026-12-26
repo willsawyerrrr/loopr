@@ -91,6 +91,16 @@ public enum RunPlan {
         )
     }
 
+    /// The day in a `PlannedRun.key`, such as `28 Dec`, or `nil` if the key doesn't end in a date.
+    public static func dayLabel(forKey key: String) -> String? {
+        let style = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
+        guard let date = key.split(separator: "|").last.flatMap({ try? style.parse(String($0)) }) else { return nil }
+        return date.formatted(
+            Date.VerbatimFormatStyle(
+                format: "\(day: .defaultDigits) \(month: .abbreviated)", locale: Locale(identifier: "en_AU"),
+                timeZone: .gmt, calendar: Calendar(identifier: .gregorian)))
+    }
+
     /// The request that asks the server to build a route for `run`'s workout text.
     public static func request(
         for run: PlannedRun,
