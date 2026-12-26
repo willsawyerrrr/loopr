@@ -5,12 +5,14 @@
 Loopr generates loop routes (GPX) for a run, walk or ride. A Vercel
 TypeScript function (`/api/route`) calls Trail Router and picks the candidate
 closest to the target distance; a native SwiftUI iOS 27 app drives it.
+`/api/paces` learns paces from completed Runna runs.
 
 ## Layout
 
-- `api/` — Vercel handlers (`route.ts`, `preview.ts`).
-- `src/` — route generation: workout parsing, Trail Router client, guided
-  (pins/heading) tuning, variants, GPX, preview rendering and store, and
+- `api/` — Vercel handlers (`route.ts`, `paces.ts`, `preview.ts`).
+- `src/` — route generation: workout parsing (`workout.ts` is its only owner),
+  Trail Router client, guided (pins/heading) tuning, variants, GPX, preview
+  rendering and store; `paces.ts` (paces learned from completed runs' laps); and
   `telemetry.ts` (OpenTelemetry: wrap each handler in `withTelemetry`, which
   also logs one `request completed` record per request; log via `log`; a
   no-op unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, see `README.md`).
