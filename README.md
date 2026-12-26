@@ -60,6 +60,37 @@ draw it without parsing the GPX. The response also carries a `previewUrl` — a 
 that exact route on OpenStreetMap. `?format=gpx` returns the file directly;
 `?format=html` returns the same map page rendered from a fresh route.
 
+`POST` `/api/paces` learns paces from completed Runna calendar events:
+
+```json
+{
+  "completed": ["<completed-event notes, newest first>"],
+  "upcoming": ["<planned-event notes>"],
+  "paces": { "walking": 11 }
+}
+```
+
+```json
+{
+  "learned": [{ "phrase": "tempo pace", "minPerKm": 5.5, "runs": 3 }],
+  "missing": ["race pace"]
+}
+```
+
+`paces` is the caller's configured table (minutes per km); its phrases are
+recognised in steps ahead of any extracted from the text (`3km at a tempo pace`
+→ `tempo pace`, `5km easy run` → `easy run`). A step that states its own pace
+(`4:25/km`) has no phrase, nor does one with only a generic word (`5km run`).
+Laps pair in order with the planned steps, repeats expanded; extra laps are
+ignored. A lap counts only when it is close to plan: within 5% (at least 20 m)
+of a distance, or 15% of a duration plus the error from laps being rounded to
+0.01 km. A run where fewer than half of the paired laps count is ignored.
+`minPerKm` is total time over total distance across the phrase's `runs` most
+recent runs (at most 3). `missing` lists the phrases in `upcoming` with neither a
+configured nor a learned pace. Phrases are lowercase. `completed` and `upcoming`
+each take up to 500 notes of up to 10,000 characters, and `paces` up to 200
+phrases; anything else is a `400` with an `error`. Nothing is stored.
+
 A native iOS app in `ios/` reads the subscribed Runna calendar, lists your
 upcoming runs, and generates, views, saves and exports a route for each from
 this endpoint. It can also prepare the next route each morning and notify you.
