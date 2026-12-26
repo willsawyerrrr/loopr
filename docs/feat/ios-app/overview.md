@@ -413,8 +413,14 @@ after installing.
 
 ## Importing into Runna
 
-Sharing a route produces a `.gpx` file. Save it to Files, then import it in
-Runna: planned workout → **Add Route** → file picker.
+Sharing a route produces a `.gpx` file. Pick **Runna** in the share sheet, then
+**Import**: the route joins Runna's Custom GPX library. If Runna isn't in the app
+row, it's under **More**, where **Edit** adds it to the favourites. Then attach the
+route: planned workout → **Add Route** → **Custom GPX** → pick it → **Select**.
+
+Runna names the route after the file, so a calendar run's file name starts with
+its day (`28-dec-easy-run-1km.gpx`). Runna's library shows no way to delete a
+route, and _Remove route_ on a workout only detaches it.
 
 The imported route draws on Apple Watch in the Run app for a structured
 workout (warm-up, distance intervals, timed walk, cool-down), including during
