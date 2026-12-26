@@ -148,6 +148,42 @@ public struct WorkoutChecksum: Decodable, Hashable, Sendable {
     }
 }
 
+/// Body of `POST /api/paces`.
+public struct PacesRequest: Encodable, Sendable {
+    /// Notes of completed runs, newest first.
+    public var completed: [String]
+    /// Notes of planned runs.
+    public var upcoming: [String]
+    /// Pace phrase (lowercased) to minutes per km.
+    public var paces: [String: Double]
+
+    public init(completed: [String], upcoming: [String], paces: [String: Double]) {
+        self.completed = completed
+        self.upcoming = upcoming
+        self.paces = paces
+    }
+}
+
+/// The JSON returned by `POST /api/paces`.
+public struct PacesResponse: Decodable, Sendable {
+    /// A phrase's pace over the completed runs that used it.
+    public struct Learned: Decodable, Hashable, Sendable {
+        public var phrase: String
+        public var minPerKm: Double
+        public var runs: Int
+
+        public init(phrase: String, minPerKm: Double, runs: Int) {
+            self.phrase = phrase
+            self.minPerKm = minPerKm
+            self.runs = runs
+        }
+    }
+
+    public var learned: [Learned]
+    /// Phrases upcoming runs use that have neither a sent nor a learned pace.
+    public var missing: [String]
+}
+
 /// A `4xx`/`5xx` body: `{ "error": …, "detail": … }`.
 struct APIErrorBody: Decodable {
     var error: String

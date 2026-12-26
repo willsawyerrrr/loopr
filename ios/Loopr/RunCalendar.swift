@@ -38,17 +38,25 @@ enum RunCalendar {
 
     /// The upcoming runs, or `nil` when no calendar is selected.
     static func upcomingRuns(now: Date = .now) -> [PlannedRun]? {
+        events(in: RunPlan.window(now: now)).map { RunPlan.upcoming($0, now: now) }
+    }
+
+    /// The notes of recent completed runs, newest first.
+    static func completedNotes(now: Date = .now) -> [String] {
+        RunPlan.completedNotes(events(in: RunPlan.completedWindow(now: now)) ?? [], now: now)
+    }
+
+    /// The selected calendar's events in `window`, or `nil` when no calendar is selected.
+    private static func events(in window: DateInterval) -> [CalendarEvent]? {
         guard let selected = selectedCalendar(),
             let calendar = store.calendar(withIdentifier: selected.id)
         else { return nil }
-        let window = RunPlan.window(now: now)
-        let events = store.events(
+        return store.events(
             matching: store.predicateForEvents(withStart: window.start, end: window.end, calendars: [calendar])
         ).map {
             CalendarEvent(
                 identifier: $0.eventIdentifier ?? $0.calendarItemIdentifier, title: $0.title ?? "", notes: $0.notes,
                 startDate: $0.startDate, isAllDay: $0.isAllDay)
         }
-        return RunPlan.upcoming(events, now: now)
     }
 }

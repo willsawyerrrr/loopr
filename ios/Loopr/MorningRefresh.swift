@@ -8,6 +8,8 @@ import UserNotifications
 enum MorningRefresh {
     static let identifier = "dev.willsawyerrrr.loopr.refresh"
     static let enabledKey = "prepareRoutesEachMorning"
+    /// What a refresh spends on requests, inside the roughly 30 s iOS allows.
+    private static let budget = Duration.seconds(28)
 
     private static var isEnabled: Bool { UserDefaults.standard.bool(forKey: enabledKey) }
 
@@ -36,6 +38,7 @@ enum MorningRefresh {
     /// Generates the route for today's run (or the next one) if it is missing, and notifies.
     static func perform() async {
         guard isEnabled else { return }
+        let deadline = ContinuousClock.now + budget
         defer {
             await schedule()
             await Task.detached { Telemetry.flush() }.value
@@ -43,9 +46,10 @@ enum MorningRefresh {
         guard RunCalendar.access == .granted, let run = RunCalendar.upcomingRuns()?.first,
             RouteStore.route(forEventKey: run.key) == nil
         else { return Log.info("Morning refresh had nothing to prepare") }
+        await PaceLearning.sync()
         let route: SavedRoute
         do {
-            route = try await RunPreparation.prepare(run, background: true)
+            route = try await RunPreparation.prepare(run, deadline: deadline)
         } catch {
             return Log.error("Morning refresh failed", error: error)
         }

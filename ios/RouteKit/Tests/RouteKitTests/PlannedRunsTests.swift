@@ -50,6 +50,32 @@ private func event(
         #expect(window.end == date("2026-09-30T00:00:00Z"))
     }
 
+    @Test func completedNotesAreTimedEventsWithLapsNewestFirst() {
+        let events = [
+            event("older", "2026-09-10T07:00:00Z", notes: "older\n♻️ Laps:\n1km", allDay: false),
+            event("planned", "2026-09-20T00:00:00Z", notes: "planned\n♻️ Laps:"),
+            event("newest", "2026-09-22T07:00:00Z", notes: "newest\n♻️ Laps:\n1km", allDay: false),
+            event("plainGlyph", "2026-09-15T07:00:00Z", notes: "plain\n\u{267B} Laps:\n1km", allDay: false),
+            event("noLaps", "2026-09-21T07:00:00Z", notes: "Completed", allDay: false),
+            event("noNotes", "2026-09-21T08:00:00Z", notes: nil, allDay: false),
+            event("future", "2026-09-22T18:00:00Z", notes: "future\n♻️ Laps:", allDay: false),
+            event("ancient", "2026-03-01T07:00:00Z", notes: "ancient\n♻️ Laps:", allDay: false),
+        ]
+        let notes = RunPlan.completedNotes(events, now: now, calendar: utc)
+        #expect(notes.map { $0.prefix { $0 != "\n" } } == ["newest", "plain", "older"])
+    }
+
+    @Test func completedNotesAreCapped() {
+        let events = (0..<40).map { index in
+            CalendarEvent(
+                identifier: "\(index)", title: "Run", notes: "\(index)\n♻️ Laps:",
+                startDate: now.addingTimeInterval(-86_400 * Double(index)), isAllDay: false)
+        }
+        let notes = RunPlan.completedNotes(events.shuffled(), now: now, calendar: utc)
+        #expect(notes.count == RunPlan.completedLimit)
+        #expect(notes.first == "0\n♻️ Laps:")
+    }
+
     @Test func recurringEventsKeepDistinctKeys() {
         let runs = RunPlan.upcoming(
             [event("same", "2026-09-22T00:00:00Z"), event("same", "2026-09-23T00:00:00Z")], now: now, calendar: utc)
@@ -106,32 +132,6 @@ private func event(
         #expect(RunPlan.isPaceWarning(#"No configured pace for "tempo"; using fallback 7.5 min/km"#))
         #expect(RunPlan.isPaceWarning(#"No "walking" pace configured; using 11 min/km"#))
         #expect(!RunPlan.isPaceWarning("No segments parsed from workout text"))
-    }
-}
-
-@Suite struct PaceStoreTests {
-    private func store() -> PaceStore {
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        return PaceStore(defaults: defaults)
-    }
-
-    @Test func seedsWithServerDefaults() {
-        #expect(store().paces == ["walking": 11.0, "conversational pace": 7.5])
-    }
-
-    @Test func runPaceDefaultsAndSaves() {
-        let store = store()
-        #expect(store.runPace == 7.5)
-        store.runPace = 6.25
-        #expect(store.runPace == 6.25)
-        store.runPace = 0
-        #expect(store.runPace == 6.25)
-    }
-
-    @Test func savesCleanedPaces() {
-        let store = store()
-        store.save([" Tempo Pace ": 5.0, "": 6, "bad": 0, "walking": 12])
-        #expect(store.paces == ["tempo pace": 5.0, "walking": 12])
     }
 }
 

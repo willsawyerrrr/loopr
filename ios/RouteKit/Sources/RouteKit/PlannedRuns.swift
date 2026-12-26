@@ -53,6 +53,10 @@ public enum RunPlan {
     /// Local hour at which the morning refresh is scheduled.
     public static let morningHour = 6
     public static let calendarName = "Runna"
+    /// How many days back completed runs are read.
+    public static let completedWindowDays = 180
+    /// The most completed runs to learn paces from.
+    public static let completedLimit = 30
 
     /// All-day events starting in `[startOfToday, startOfToday + 8 days)`, earliest first.
     public static func upcoming(
@@ -71,6 +75,32 @@ public enum RunPlan {
         let start = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: windowDays, to: start) ?? start
         return DateInterval(start: start, end: end)
+    }
+
+    /// The notes of the latest `completedLimit` completed runs, newest first: timed events whose notes list laps.
+    public static func completedNotes(
+        _ events: [CalendarEvent], now: Date = .now, calendar: Calendar = .current
+    ) -> [String] {
+        let window = completedWindow(now: now, calendar: calendar)
+        return events
+            .filter { !$0.isAllDay && $0.startDate >= window.start && $0.startDate <= window.end }
+            .sorted { $0.startDate > $1.startDate }
+            .compactMap(\.notes)
+            .filter(hasLaps)
+            .prefix(completedLimit)
+            .map { $0 }
+    }
+
+    /// The days completed runs are read from, ending at `now`.
+    public static func completedWindow(now: Date = .now, calendar: Calendar = .current) -> DateInterval {
+        let today = calendar.startOfDay(for: now)
+        let start = calendar.date(byAdding: .day, value: -completedWindowDays, to: today) ?? today
+        return DateInterval(start: start, end: now)
+    }
+
+    /// Whether `notes` has a `♻️ Laps:` heading, with or without the emoji's variation selector.
+    private static func hasLaps(_ notes: String) -> Bool {
+        notes.replacing("\u{267B}\u{FE0F}", with: "\u{267B}").contains("\u{267B} Laps:")
     }
 
     /// `yyyy-MM-dd` in `calendar`'s time zone.

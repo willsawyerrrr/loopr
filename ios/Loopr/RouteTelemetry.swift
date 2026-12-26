@@ -8,6 +8,13 @@ extension RouteService {
     }
 }
 
+extension RouteService {
+    /// A service for `POST /api/paces`, whose requests are traced.
+    static func tracedPaces(timeout: TimeInterval) -> RouteService {
+        RouteService(timeout: timeout) { try await URLSession.shared.tracedData(for: $0) }
+    }
+}
+
 /// Traces and logs `POST /api/route` calls: distances and options, never coordinates or places.
 enum RouteTelemetry {
     static let log = Log(category: "route")
