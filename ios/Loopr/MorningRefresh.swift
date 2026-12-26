@@ -35,7 +35,8 @@ enum MorningRefresh {
         }
     }
 
-    /// Generates the route for today's run (or the next one) if it is missing, and notifies.
+    /// Notifies about paces upcoming runs need, then generates the route for today's run (or the next one)
+    /// if it is missing, and notifies.
     static func perform() async {
         guard isEnabled else { return }
         let deadline = ContinuousClock.now + budget
@@ -43,10 +44,11 @@ enum MorningRefresh {
             await schedule()
             await Task.detached { Telemetry.flush() }.value
         }
+        await PaceLearning.sync()
+        await notifyMissingPaces()
         guard RunCalendar.access == .granted, let run = RunCalendar.upcomingRuns()?.first,
             RouteStore.route(forEventKey: run.key) == nil
         else { return Log.info("Morning refresh had nothing to prepare") }
-        await PaceLearning.sync()
         let route: SavedRoute
         do {
             route = try await RunPreparation.prepare(run, deadline: deadline)
@@ -59,5 +61,24 @@ enum MorningRefresh {
         content.sound = .default
         try? await UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: run.key, content: content, trigger: nil))
+    }
+    /// Sends one notification for each phrase that has become pending since it was last notified about.
+    private static func notifyMissingPaces() async {
+        let center = UNUserNotificationCenter.current()
+        let phrases = PaceStore().unnotified
+        guard !phrases.isEmpty, await center.notificationSettings().authorizationStatus == .authorized else { return }
+        for phrase in phrases {
+            let content = UNMutableNotificationContent()
+            content.title = "Pace needed: \(phrase)"
+            content.body = "An upcoming run uses it. Tap to enter your pace."
+            content.sound = .default
+            do {
+                try await center.add(
+                    UNNotificationRequest(identifier: PaceNotice.identifier(for: phrase), content: content, trigger: nil))
+                PaceStore().markNotified(phrase)
+            } catch {
+                Log.error("Missing pace notification failed", error: error)
+            }
+        }
     }
 }

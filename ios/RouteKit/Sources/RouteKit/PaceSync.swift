@@ -23,12 +23,14 @@ public struct PaceSync: Sendable {
         self.service = service
     }
 
-    /// Sends the notes of `completed` (newest first) and `upcoming` runs and saves the paces learned.
+    /// Sends the notes of `completed` (newest first) and `upcoming` runs and saves the paces
+    /// learned and the phrases missing one.
     /// Only typed paces are sent, so what is learned doesn't depend on earlier learning. Notes too long
     /// for the server are left out. Edits made to the store while the request is in flight are kept.
     public func run(completed: [String], upcoming: [String]) async throws -> Outcome {
         let completed = Self.sendable(completed)
         let upcoming = Self.sendable(upcoming)
+        if upcoming.isEmpty { store.missing = [] }
         guard !completed.isEmpty || !upcoming.isEmpty else { return .skipped }
         let table = store.table
         let inputs = try Self.fingerprint(completed: completed, upcoming: upcoming, table: table)
@@ -36,6 +38,7 @@ public struct PaceSync: Sendable {
         let response = try await service.learnPaces(
             PacesRequest(completed: completed, upcoming: upcoming, paces: Self.sendable(table.typed)))
         store.update { $0.learn(response.learned) }
+        store.missing = response.missing
         store.syncedInputs = inputs
         return .synced(learned: response.learned.count)
     }

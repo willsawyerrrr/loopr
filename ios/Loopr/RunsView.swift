@@ -15,12 +15,13 @@ struct RunsView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Query private var routes: [SavedRoute]
+    @Bindable private var navigator = AppNavigator.shared
     @State private var state = Phase.loading
     @State private var showSettings = false
     @State private var showScreenshot = false
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $navigator.runsPath) {
             content
                 .navigationTitle("Runs")
                 .toolbar {
@@ -80,8 +81,14 @@ struct RunsView: View {
                 "No runs planned", systemImage: "figure.run",
                 description: Text("Nothing on the calendar in the next \(RunPlan.windowDays) days."))
         case .loaded(let runs):
-            List(runs) { run in
-                NavigationLink(value: run) { RunRow(run: run, route: route(for: run)) }
+            List {
+                let pending = PendingPaces.shared.phrases
+                if !pending.isEmpty { PendingPacesSection(phrases: pending) }
+                Section {
+                    ForEach(runs) { run in
+                        NavigationLink(value: run) { RunRow(run: run, route: route(for: run)) }
+                    }
+                }
             }
             .refreshable { refresh() }
         }
@@ -143,6 +150,12 @@ struct RunDetailView: View {
 
     private var route: SavedRoute? { routes.first }
 
+    /// The phrases in this run's workout that have no pace.
+    private var pendingPhrases: [String] {
+        let notes = run.notes.lowercased()
+        return PendingPaces.shared.phrases.filter(notes.contains)
+    }
+
     /// The shape chosen in the sheet, else the saved route's.
     private var shape: RouteShape { editedShape ?? route?.shape ?? RouteShape() }
 
@@ -174,8 +187,8 @@ struct RunDetailView: View {
                     ForEach(route.warnings, id: \.self) { warning in
                         Label(warning, systemImage: "exclamationmark.circle").font(.footnote)
                     }
-                    if route.warnings.contains(where: RunPlan.isPaceWarning) {
-                        Button("Add the pace in Settings, then regenerate") { showSettings = true }
+                    if pendingPhrases.isEmpty, route.warnings.contains(where: RunPlan.isPaceWarning) {
+                        Button("Check your paces in Settings, then regenerate") { showSettings = true }
                             .font(.footnote)
                     }
                 }
@@ -185,6 +198,7 @@ struct RunDetailView: View {
                     }
                 }
             }
+            if !pendingPhrases.isEmpty { PendingPacesSection(phrases: pendingPhrases) }
             if let errorMessage {
                 Section { Label(errorMessage, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
@@ -206,7 +220,7 @@ struct RunDetailView: View {
         }
         .navigationTitle(run.title)
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showSettings, onDismiss: PendingPaces.shared.reload) { SettingsView() }
         .sheet(isPresented: $showShape) {
             ShapeSheet(shape: Binding(get: { shape }, set: { editedShape = $0 }), targetKm: route?.targetDistanceKm)
         }

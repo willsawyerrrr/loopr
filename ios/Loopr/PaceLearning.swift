@@ -21,6 +21,7 @@ enum PaceLearning {
     }
 
     private static func perform() async {
+        defer { PendingPaces.shared.reload() }
         guard RunCalendar.access == .granted, let upcoming = RunCalendar.upcomingRuns() else { return }
         do {
             let outcome = try await PaceSync(service: .tracedPaces(timeout: timeout)).run(
