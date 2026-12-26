@@ -1,5 +1,6 @@
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 @main
 struct LooprApp: App {
@@ -8,6 +9,7 @@ struct LooprApp: App {
     init() {
         Telemetry.bootstrap(namespace: "loopr", service: "ios")
         Log.info("Launched")
+        UNUserNotificationCenter.current().delegate = NotificationHandler.shared
         LooprShortcuts.updateAppShortcutParameters()
     }
 
