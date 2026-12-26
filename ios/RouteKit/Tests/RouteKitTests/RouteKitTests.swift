@@ -75,6 +75,13 @@ private func responseJSON(coordinates: String?) -> Data {
         #expect(GPXFile(name: "Long Run — 10 km!", gpx: "").filename == "long-run-10-km.gpx")
         #expect(GPXFile(name: "!!!", gpx: "").filename == "route.gpx")
     }
+
+    @Test func writesTemporaryFile() throws {
+        let url = try GPXFile(name: "Temporary Loop", gpx: "<gpx/>").writeTemporaryFile()
+        defer { try? FileManager.default.removeItem(at: url) }
+        #expect(url.lastPathComponent == "temporary-loop.gpx")
+        #expect(try String(contentsOf: url, encoding: .utf8) == "<gpx/>")
+    }
 }
 
 @Suite struct ServiceTests {

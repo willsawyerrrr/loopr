@@ -165,7 +165,8 @@ With _Prepare routes each morning_ on, the app schedules a background app
 refresh (`BGAppRefreshTask`, `dev.willsawyerrrr.loopr.refresh`) for the next
 06:00 local. When it runs, it generates the route for today's run (or the next
 one) if it doesn't have one, saves it, and posts a notification "Route ready:
-`<title>` · `<distance>`". Turning the setting on asks for notification
+`<title>` · `<distance>`". Tapping it opens the route in _Saved_ with the share
+sheet showing, ready to pick Runna. Turning the setting on asks for notification
 permission. The request is submitted each time the app moves to the background
 (the scene's handler must be registered first, so it is never submitted while
 launching), and each run reschedules the next.

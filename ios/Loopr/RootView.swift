@@ -15,5 +15,10 @@ struct RootView: View {
                 SavedRoutesView()
             }
         }
+        .sheet(item: $navigator.sharing) { file in
+            ShareSheet(file: file)
+                .presentationDetents([.medium, .large])
+                .ignoresSafeArea()
+        }
     }
 }

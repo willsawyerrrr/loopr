@@ -139,11 +139,14 @@ public struct GPXFile: Transferable, Sendable {
         return (slug.isEmpty ? "route" : slug) + ".gpx"
     }
 
+    /// Writes the document to the temporary directory under `filename`.
+    public func writeTemporaryFile() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appending(path: filename)
+        try Data(gpx.utf8).write(to: url, options: .atomic)
+        return url
+    }
+
     public static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: contentType) { file in
-            let url = FileManager.default.temporaryDirectory.appending(path: file.filename)
-            try Data(file.gpx.utf8).write(to: url, options: .atomic)
-            return SentTransferredFile(url)
-        }
+        FileRepresentation(exportedContentType: contentType) { SentTransferredFile(try $0.writeTemporaryFile()) }
     }
 }

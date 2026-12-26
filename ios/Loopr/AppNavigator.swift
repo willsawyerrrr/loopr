@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import RouteKit
 
 enum AppTab: Hashable {
     case runs
@@ -7,7 +8,7 @@ enum AppTab: Hashable {
     case saved
 }
 
-/// Lets App Intents steer the UI.
+/// Lets App Intents and notifications steer the UI.
 @MainActor
 @Observable
 final class AppNavigator {
@@ -15,9 +16,21 @@ final class AppNavigator {
 
     var tab = AppTab.runs
     var savedPath: [UUID] = []
+    /// The file whose share sheet is showing.
+    var sharing: SharedFile?
 
     func show(routeID: UUID) {
         tab = .saved
         savedPath = [routeID]
+    }
+
+    /// Shows the route with its share sheet open.
+    func share(_ route: SavedRoute) {
+        show(routeID: route.id)
+        do {
+            sharing = SharedFile(url: try route.gpxFile.writeTemporaryFile(), title: route.name)
+        } catch {
+            Log.error("Writing the GPX file to share failed", error: error)
+        }
     }
 }
