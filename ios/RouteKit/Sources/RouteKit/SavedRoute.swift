@@ -96,12 +96,12 @@ public final class SavedRoute {
         (try? JSONDecoder().decode([RoutePoint].self, from: pointsData)) ?? []
     }
 
-    /// The route as GPX. A calendar run's file name starts with the run's day, since Runna names an imported route
+    /// The route as GPX. A calendar run's file name starts with the run's date, since Runna names an imported route
     /// after its file.
     public var gpxFile: GPXFile {
-        let day = eventKey.flatMap(RunPlan.dayLabel(forKey:))
+        let date = eventKey.flatMap(RunPlan.dateString(forKey:))
         return GPXFile(
-            name: [day, name].compactMap(\.self).joined(separator: " "),
+            name: [date, name].compactMap(\.self).joined(separator: " "),
             gpx: GPXWriter.gpx(points: points, name: name))
     }
 }
