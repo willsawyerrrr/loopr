@@ -234,6 +234,16 @@ private func learned(_ phrase: String, _ pace: Double, runs: Int = 2) -> PacesRe
         #expect(server.bodies.isEmpty)
     }
 
+    @Test func savesMissingPhrasesAndClearsThemWithoutUpcomingRuns() async throws {
+        _ = try await sync.run(completed: [], upcoming: ["b"])
+        #expect(store.pending == ["race pace"])
+        server.status = 500
+        await #expect(throws: RouteServiceError.self) { try await sync.run(completed: [], upcoming: ["c"]) }
+        #expect(store.pending == ["race pace"])
+        #expect(try await sync.run(completed: [], upcoming: []) == .skipped)
+        #expect(store.pending.isEmpty)
+    }
+
     @Test func retriesAfterAFailure() async throws {
         server.status = 500
         await #expect(throws: RouteServiceError.self) { try await sync.run(completed: ["a"], upcoming: []) }
@@ -254,5 +264,57 @@ private func learned(_ phrase: String, _ pace: Double, runs: Int = 2) -> PacesRe
         _ = try await sync.run(completed: ["a"], upcoming: [])
         #expect(store.paces["easy pace"] == 6.5)
         #expect(try await sync.run(completed: ["a"], upcoming: []) != .skipped)
+    }
+}
+
+@Suite struct PendingPaceTests {
+    private let store = PaceStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+
+    @Test func phrasesArePendingUntilTypedOrLearned() {
+        store.missing = ["Tempo pace", "race pace", "easy pace"]
+        #expect(store.pending == ["easy pace", "race pace", "tempo pace"])
+        store.update { $0.type(5, for: "tempo pace") }
+        store.update { $0.learn([learned("race pace", 4.5)]) }
+        #expect(store.pending == ["easy pace"])
+        store.missing = []
+        #expect(store.pending.isEmpty)
+    }
+
+    @Test func deletedDefaultPhrasesAreNotPending() {
+        store.update {
+            $0.forget("walking")
+            $0.forget("conversational pace")
+        }
+        store.missing = ["walking", "conversational pace"]
+        #expect(store.pending.isEmpty)
+    }
+
+    @Test func aKnownPhraseCoversLongerOnes() {
+        store.update { $0.type(5, for: "tempo") }
+        store.missing = ["tempo pace", "race pace"]
+        #expect(store.pending == ["race pace"])
+    }
+
+    @Test func notifiesOncePerPhraseWhileItStaysMissing() {
+        store.missing = ["tempo pace"]
+        #expect(store.unnotified == ["tempo pace"])
+        store.markNotified("tempo pace")
+        store.missing = ["tempo pace", "race pace"]
+        #expect(store.unnotified == ["race pace"])
+        store.markNotified("race pace")
+        #expect(store.unnotified.isEmpty)
+    }
+
+    @Test func notifiesAgainWhenAResolvedPhraseGoesMissing() {
+        store.missing = ["tempo pace"]
+        store.markNotified("tempo pace")
+        store.update { $0.type(5, for: "tempo pace") }
+        store.update { $0.forget("tempo pace") }
+        #expect(store.unnotified == ["tempo pace"])
+    }
+
+    @Test func noticeIdentifiersAreNotRunKeys() {
+        #expect(PaceNotice.isNotice(PaceNotice.identifier(for: "tempo pace")))
+        #expect(!PaceNotice.isNotice("event|2026-09-22"))
     }
 }

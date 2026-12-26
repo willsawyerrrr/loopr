@@ -15,9 +15,17 @@ final class AppNavigator {
     static let shared = AppNavigator()
 
     var tab = AppTab.runs
+    var runsPath: [PlannedRun] = []
     var savedPath: [UUID] = []
     /// The file whose share sheet is showing.
     var sharing: SharedFile?
+
+    /// Shows the list of runs.
+    func showRuns() {
+        sharing = nil
+        runsPath = []
+        tab = .runs
+    }
 
     func show(routeID: UUID) {
         tab = .saved

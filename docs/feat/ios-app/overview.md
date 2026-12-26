@@ -41,7 +41,8 @@ docs/brand/loopr-icon.svg  Source of the app icon (rendered to 1024 px in the as
     effective table every route request sends is the typed paces overridden by the learned
     ones, except for pinned phrases.
   - `PaceSync` — sends completed and upcoming runs' notes to `POST /api/paces`
-    and saves the paces learned; see _Learned paces_.
+    and saves the paces learned and the phrases still missing one; see _Learned
+    paces_ and _Pending paces_.
   - `RouteResponse` — decodes `gpx`, `filename`, `route`, `warnings`,
     `previewUrl`, `coordinates`, `segments` and `checksum`. `resolvedPoints()`
     uses `coordinates` when the API returns them and otherwise parses the
@@ -163,7 +164,7 @@ A gear on the _Runs_ tab opens:
   runs it comes from; editing it pins your value, and _Use learned pace_ returns
   it to automatic. Deleting a phrase forgets its typed and learned paces, and a
   completed run that uses it teaches it again. When the server warns
-  that a pace isn't configured, add the phrase here and regenerate. _Run pace_
+  that a pace isn't configured, enter it on the _Runs_ tab or add the phrase here, then regenerate. _Run pace_
   (default 7.5 min/km) is sent as `runPace` with every request: it paces run
   segments without a configured phrase and estimates a plain-distance run's time.
 - **Prepare routes each morning** — off by default; see below.
@@ -186,12 +187,29 @@ newest first, with the listed upcoming runs' notes and the typed paces to
   its 28 s.
 - Notes over the server's 10,000-character limit are left out.
 
+## Pending paces
+
+A phrase an upcoming run uses with no typed or learned pace is pending. The
+_Runs_ tab lists pending phrases above the runs, each with a field to enter a
+pace, and a run's detail lists the ones its workout uses. Loopr can also learn the
+pace from the run itself. A phrase clears once a pace is entered or learned, or
+no upcoming run needs it.
+
+- The phrases come from the last successful sync. `walking` and
+  `conversational pace` are never pending, as `/api/route` has defaults for them.
+- A step with only a generic word (`5km run`) has no phrase to list. Its route
+  still warns, and the prompt under the warning opens Settings, where _Run pace_
+  applies.
+- The morning refresh notifies about each newly pending phrase once, even when the
+  route already exists; tapping the notification opens the _Runs_ tab. A phrase that
+  is resolved and goes missing again is notified about again.
+
 ## Morning refresh
 
 With _Prepare routes each morning_ on, the app schedules a background app
 refresh (`BGAppRefreshTask`, `dev.willsawyerrrr.loopr.refresh`) for the next
 06:00 local. When it runs, it generates the route for today's run (or the next
-one) if it doesn't have one, saves it, and posts a notification "Route ready:
+one) if it doesn't have one, after notifying about pending paces, saves it, and posts a notification "Route ready:
 `<title>` · `<distance>`". Tapping it opens the route in _Saved_ with the share
 sheet showing, ready to pick Runna. Turning the setting on asks for notification
 permission. The request is submitted each time the app moves to the background
@@ -415,7 +433,7 @@ handling, the SwiftData store, distance conversion, start-point resolution
 store, the display
 strings, run selection and request building from calendar events, calendar
 choice, the morning schedule time, completed-run selection, the pace table's
-learn, pin and edit rules, and the pace sync.
+learn, pin and edit rules, the pace sync, and which pending paces are listed and notified about.
 
 Also covers the screenshot pipeline: OCR fixtures of real Runna screens
 (fragments with positions and plain lines) to the expected Notes-style text,

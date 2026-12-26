@@ -94,7 +94,8 @@ phrases; anything else is a `400` with an `error`. Nothing is stored.
 A native iOS app in `ios/` reads the subscribed Runna calendar, lists your
 upcoming runs, and generates, views, saves and exports a route for each from
 `/api/route`. It learns your paces from completed runs on the same calendar; a
-pace you type is used until a run teaches one. It can also prepare the next route each morning and notify you.
+pace you type is used until a run teaches one, and phrases an
+upcoming run needs a pace for are listed, with a notification. It can also prepare the next route each morning and notify you.
 You share the GPX to the Runna app, then attach it there (planned workout → Add
 Route → Custom GPX). It also makes a route from a screenshot of a Runna workout — from the
 app, or from the Shortcuts app via Back Tap or the Action Button. See
