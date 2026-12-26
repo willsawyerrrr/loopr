@@ -155,16 +155,16 @@ private func responseJSON(coordinates: String?) -> Data {
         #expect(fetched[0].gpxFile.filename == "loop.gpx")
     }
 
-    @Test @MainActor func calendarRunFilenameStartsWithItsDay() {
+    @Test @MainActor func calendarRunFilenameStartsWithItsDate() {
         let summary = RouteSummary(distanceKm: 3, ascentM: 10, descentM: 9, elevationGainPerKm: 3.3, hilliness: "flat", greenScore: 0)
         func file(eventKey: String) -> GPXFile {
             SavedRoute(
                 name: "🏃 Easy Run • 1km", targetDistanceKm: 3, summary: summary, previewUrl: nil, points: [], eventKey: eventKey
             ).gpxFile
         }
-        #expect(file(eventKey: "a|b|2026-12-28").filename == "28-dec-easy-run-1km.gpx")
+        #expect(file(eventKey: "a|b|2026-12-28").filename == "2026-12-28-easy-run-1km.gpx")
         #expect(file(eventKey: "a|b|2026-12-28").gpx.contains("<name>🏃 Easy Run • 1km</name>"))
-        #expect(file(eventKey: "2027-06-01").filename == "1-jun-easy-run-1km.gpx")
+        #expect(file(eventKey: "2027-06-01").filename == "2027-06-01-easy-run-1km.gpx")
         #expect(file(eventKey: "undated").filename == "easy-run-1km.gpx")
     }
 }

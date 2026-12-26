@@ -419,7 +419,7 @@ row, it's under **More**, where **Edit** adds it to the favourites. Then attach 
 route: planned workout → **Add Route** → **Custom GPX** → pick it → **Select**.
 
 Runna names the route after the file, so a calendar run's file name starts with
-its day (`28-dec-easy-run-1km.gpx`). Runna's library shows no way to delete a
+its date (`2026-12-28-easy-run-1km.gpx`). Runna's library shows no way to delete a
 route, and _Remove route_ on a workout only detaches it.
 
 The imported route draws on Apple Watch in the Run app for a structured
