@@ -38,11 +38,22 @@ public struct RouteService: Sendable {
     public func generate(_ request: RouteRequest, timeout: TimeInterval? = nil) async throws -> RouteResponse {
         var request = request
         request.runPace = request.runPace ?? PaceStore().runPace
-        var urlRequest = URLRequest(url: baseURL.appending(path: "api/route"))
+        return try await post(request, to: "api/route", timeout: timeout)
+    }
+
+    /// Works out paces from completed runs' notes.
+    public func learnPaces(_ request: PacesRequest) async throws -> PacesResponse {
+        try await post(request, to: "api/paces")
+    }
+
+    private func post<Response: Decodable>(
+        _ body: some Encodable, to path: String, timeout: TimeInterval? = nil
+    ) async throws -> Response {
+        var urlRequest = URLRequest(url: baseURL.appending(path: path))
         urlRequest.httpMethod = "POST"
         urlRequest.timeoutInterval = timeout ?? self.timeout
         urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        urlRequest.httpBody = try JSONEncoder().encode(request)
+        urlRequest.httpBody = try JSONEncoder().encode(body)
 
         let (data, response) = try await transport(urlRequest)
         guard let http = response as? HTTPURLResponse else { throw RouteServiceError.invalidResponse }
@@ -54,7 +65,7 @@ public struct RouteService: Sendable {
             throw RouteServiceError.server(status: http.statusCode, message: "Request failed (\(http.statusCode))", detail: nil)
         }
         do {
-            return try JSONDecoder().decode(RouteResponse.self, from: data)
+            return try JSONDecoder().decode(Response.self, from: data)
         } catch {
             throw RouteServiceError.invalidResponse
         }

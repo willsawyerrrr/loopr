@@ -99,6 +99,7 @@ struct RunsView: View {
             state = .denied
         case .granted:
             state = RunCalendar.upcomingRuns().map(Phase.loaded) ?? Phase.noCalendar
+            Task { await PaceLearning.sync() }
         }
     }
 }

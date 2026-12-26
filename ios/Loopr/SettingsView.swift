@@ -2,19 +2,14 @@ import RouteKit
 import SwiftUI
 
 struct SettingsView: View {
-    private struct PaceRow: Identifiable, Equatable {
-        let id = UUID()
-        var phrase: String
-        var pace: Double
-    }
-
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @AppStorage(RunCalendar.chosenCalendarKey) private var calendarID = ""
     @AppStorage(MorningRefresh.enabledKey) private var morningEnabled = false
 
     @State private var calendars: [CalendarSummary] = []
-    @State private var rows = PaceStore().paces.sorted { $0.key < $1.key }.map { PaceRow(phrase: $0.key, pace: $0.value) }
+    @State private var table = PaceStore().table
+    @State private var rows = PaceStore().table.rows
     @State private var runPace = PaceStore().runPace
     @State private var notificationsDenied = false
     @State private var defaultStart = DefaultStartStore().value
@@ -67,9 +62,17 @@ struct SettingsView: View {
                     }
                     ForEach($rows) { $row in
                         HStack {
-                            TextField("Pace phrase", text: $row.phrase)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
+                            if row.isLearned {
+                                VStack(alignment: .leading) {
+                                    Text(row.phrase)
+                                    learnedCaption(for: $row)
+                                }
+                                Spacer()
+                            } else {
+                                TextField("Pace phrase", text: $row.phrase)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            }
                             TextField("min/km", value: $row.pace, format: .number.precision(.fractionLength(0...2)))
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
@@ -82,7 +85,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Paces")
                 } footer: {
-                    Text("Run pace is how fast you run when a workout gives no pace, and is used to estimate how long a run takes. Pace phrases are how fast you run each Runna pace, used to work out each workout's distance. Add a phrase when a route warns that its pace isn't configured.")
+                    Text("Run pace is how fast you run when a workout gives no pace, and is used to estimate how long a run takes. Pace phrases are how fast you run each Runna pace, used to work out each workout's distance. Loopr learns them from your completed runs, so a pace you type is used until a run teaches one. Changing a learned pace keeps yours. A phrase you delete comes back if a completed run uses it.")
                 }
 
                 Section {
@@ -107,12 +110,28 @@ struct SettingsView: View {
             .sheet(isPresented: $showDefaultStart) { DefaultStartPicker(place: $defaultStart) }
             .onChange(of: defaultStart) { DefaultStartStore().save(defaultStart) }
             .onChange(of: runPace) { PaceStore().runPace = runPace }
-            .onChange(of: rows) {
-                PaceStore().save(
-                    Dictionary(
-                        rows.map { ($0.phrase.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), $0.pace) },
-                        uniquingKeysWith: { _, new in new }))
+            .onChange(of: rows) { old, new in
+                PaceStore().update { $0.apply(from: old, to: new) }
+                table = PaceStore().table
             }
+        }
+    }
+
+    @ViewBuilder
+    private func learnedCaption(for row: Binding<PaceRow>) -> some View {
+        switch table.source(of: row.wrappedValue.phrase) {
+        case .learned(let learned):
+            Text("Learned from ^[\(learned.runs) run](inflect: true)").font(.caption).foregroundStyle(.secondary)
+        case .pinned(let learned):
+            Button("Use learned pace (\(learned.minPerKm.formatted(.number.precision(.fractionLength(0...2)))))") {
+                PaceStore().update { $0.unpin(row.wrappedValue.phrase) }
+                table = PaceStore().table
+                row.wrappedValue.pace = learned.minPerKm
+            }
+            .font(.caption)
+            .buttonStyle(.borderless)
+        case .typed, nil:
+            EmptyView()
         }
     }
 

@@ -32,11 +32,16 @@ docs/brand/loopr-icon.svg  Source of the app icon (rendered to 1024 px in the as
     name) and the _Default start_ from Settings, kept in `UserDefaults`.
   - `RunPlan` / `CalendarEvent` / `PlannedRun` — the pure calendar logic, with no
     EventKit import: picks all-day events in `[start of today, +8 days)`
-    earliest first, builds the workout request from an event, chooses the
+    earliest first, selects the completed runs' notes, builds the workout request from an event, chooses the
     calendar (`Runna`, case-insensitive contains, unless one is chosen) and
     computes the next 06:00.
-  - `PaceStore` — the run pace and the pace table (phrase to min/km) in `UserDefaults`, seeded
-    with the defaults from `src/config.ts`.
+  - `PaceTable` / `PaceStore` — the run pace and the pace table (phrase to
+    min/km) in `UserDefaults`: typed paces, seeded with the defaults from
+    `src/config.ts`, learned paces with their run counts, and pinned phrases. The
+    effective table every route request sends is the typed paces overridden by the learned
+    ones, except for pinned phrases.
+  - `PaceSync` — sends completed and upcoming runs' notes to `POST /api/paces`
+    and saves the paces learned; see _Learned paces_.
   - `RouteResponse` — decodes `gpx`, `filename`, `route`, `warnings`,
     `previewUrl`, `coordinates`, `segments` and `checksum`. `resolvedPoints()`
     uses `coordinates` when the API returns them and otherwise parses the
@@ -63,7 +68,8 @@ docs/brand/loopr-icon.svg  Source of the app icon (rendered to 1024 px in the as
   a _Saved_ tab (list, detail map, swipe to delete, share GPX). The _Shape route_
   sheet (`ShapeSheet`) is shared by the _Generate_ tab and the run detail. The EventKit
   adapter (`RunCalendar`), route generation for a run (`RunPreparation`) and the
-  background refresh (`MorningRefresh`) live here, as do the Vision and
+  background refresh (`MorningRefresh`) live here, as does the calendar side of
+  learning paces (`PaceLearning`), as do the Vision and
   Foundation Models code for screenshots (`ScreenshotOCR`, `WorkoutRewriter`). Generating again on the
   _Generate_ tab, _Regenerate_ on a run and the snippet's **Regenerate** all send
   a fresh `variant`.
@@ -153,11 +159,32 @@ A gear on the _Runs_ tab opens:
 - **Route preferences** — the hills and green sliders, the same values the
   _Generate_ tab and Siri use.
 - **Paces** — an editable table of Runna pace phrase to min/km, seeded with the
-  server defaults and sent as `paces` with each workout. When the server warns
+  server defaults and sent as `paces` with each workout. A learned pace shows how many
+  runs it comes from; editing it pins your value, and _Use learned pace_ returns
+  it to automatic. Deleting a phrase forgets its typed and learned paces, and a
+  completed run that uses it teaches it again. When the server warns
   that a pace isn't configured, add the phrase here and regenerate. _Run pace_
   (default 7.5 min/km) is sent as `runPace` with every request: it paces run
   segments without a configured phrase and estimates a plain-distance run's time.
 - **Prepare routes each morning** — off by default; see below.
+
+## Learned paces
+
+Completed runs are timed events on the Runna calendar whose notes list
+`♻️ Laps:`. The app sends the notes of the latest 30 from the last 180 days,
+newest first, with the listed upcoming runs' notes and the typed paces to
+`POST /api/paces`, which does all the parsing, and saves the paces it returns.
+
+- A typed pace is an estimate used until a run teaches one. The learned pace then
+  takes over and follows later runs. Editing a learned pace pins it.
+- A phrase the server returns no pace for keeps the one learned earlier.
+- It runs when the _Runs_ tab refreshes and before the morning refresh generates
+  a route, and is skipped while the notes, typed paces and pins match the last
+  success.
+- A failure is only logged; routes use the paces already saved. The request times
+  out after 5 s, and the morning refresh gives the route request what is left of
+  its 28 s.
+- Notes over the server's 10,000-character limit are left out.
 
 ## Morning refresh
 
@@ -387,7 +414,8 @@ handling, the SwiftData store, distance conversion, start-point resolution
 (chosen, default and device starts and the last-used store), the default start
 store, the display
 strings, run selection and request building from calendar events, calendar
-choice, the morning schedule time and the pace table.
+choice, the morning schedule time, completed-run selection, the pace table's
+learn, pin and edit rules, and the pace sync.
 
 Also covers the screenshot pipeline: OCR fixtures of real Runna screens
 (fragments with positions and plain lines) to the expected Notes-style text,
