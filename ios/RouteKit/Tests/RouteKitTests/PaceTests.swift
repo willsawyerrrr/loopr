@@ -7,6 +7,30 @@ private func learned(_ phrase: String, _ pace: Double, runs: Int = 2) -> PacesRe
     PacesResponse.Learned(phrase: phrase, minPerKm: pace, runs: runs)
 }
 
+@Suite struct PaceFormatStyleTests {
+    @Test(arguments: [(5.5, "5:30"), (11, "11:00"), (5.05, "5:03"), (4.5678, "4:34"), (5.999, "6:00"), (.infinity, "–")])
+    func formatsToTheSecond(pace: Double, text: String) {
+        #expect(pace.formatted(.pace) == text)
+    }
+
+    @Test(arguments: [("5:30", 5.5), (" 11:00 ", 11), ("0:45", 0.75)])
+    func parsesMinutesAndSeconds(text: String, pace: Double) throws {
+        #expect(try PaceFormatStyle().parseStrategy.parse(text) == pace)
+    }
+
+    @Test(arguments: ["", "5", "530", "5.5", "5.30", "5,30", "5:3", "5:60", "5:300", "100:00", ":30", "0:00", "-5:30", "5:-3", "1:05:30", "abc"])
+    func rejectsAnythingElse(text: String) {
+        #expect(throws: CocoaError.self) { try PaceFormatStyle().parseStrategy.parse(text) }
+    }
+
+    @Test func everySecondRoundTrips() throws {
+        for seconds in 1...1800 {
+            let text = (Double(seconds) / 60).formatted(.pace)
+            #expect(try PaceFormatStyle().parseStrategy.parse(text).formatted(.pace) == text)
+        }
+    }
+}
+
 @Suite struct PaceTableTests {
     @Test func learnedPacesOverrideTypedOnes() {
         var table = PaceTable(typed: ["tempo pace": 5, "walking": 11])
@@ -86,9 +110,19 @@ private func learned(_ phrase: String, _ pace: Double, runs: Int = 2) -> PacesRe
         #expect(result.pinned.isEmpty)
     }
 
-    @Test func roundingALearnedPaceIsNotAnEdit() {
-        let result = edit(table) { rows in rows[0].pace = 4.57 }
+    @Test(arguments: [4.5678, 4.5751, 4.5749, 4.9999])
+    func roundingALearnedPaceIsNotAnEdit(pace: Double) throws {
+        var table = PaceTable(typed: [:])
+        table.learn([learned("tempo", pace)])
+        let shown = try PaceFormatStyle().parseStrategy.parse(pace.formatted(.pace))
+        let result = edit(table) { rows in rows[0].pace = shown }
         #expect(result == table)
+    }
+
+    @Test func changingALearnedPaceByASecondPinsIt() throws {
+        let result = edit(table) { rows in rows[0].pace = 4 + 35.0 / 60 }
+        #expect(result.pinned == ["tempo"])
+        #expect(result.effective["tempo"]?.formatted(.pace) == "4:35")
     }
 
     @Test func editingALearnedRowPinsIt() {
@@ -152,6 +186,14 @@ private func learned(_ phrase: String, _ pace: Double, runs: Int = 2) -> PacesRe
         #expect(store.runPace == 6.25)
         store.runPace = 0
         #expect(store.runPace == 6.25)
+    }
+
+    @Test func roundingTheRunPaceKeepsItsPrecision() {
+        store.runPace = 5.4321
+        store.runPace = 5 + 26.0 / 60
+        #expect(store.runPace == 5.4321)
+        store.runPace = 5 + 27.0 / 60
+        #expect(store.runPace == 5 + 27.0 / 60)
     }
 
     @Test func aSavedTableWithoutLearnedPacesIsTypedAndUnpinned() throws {

@@ -130,8 +130,8 @@ public struct PaceTable: Equatable, Sendable {
 
     static func isValid(_ pace: Double) -> Bool { pace > 0 && pace.isFinite }
 
-    /// Whether two paces read the same at the two decimals a field shows, as focusing a field can round its value.
-    private static func looksEqual(_ a: Double, _ b: Double) -> Bool {
-        abs(a - b) < 0.0051
+    /// Whether two paces read the same as `M:SS`, as focusing a field can round its value to the second.
+    static func looksEqual(_ a: Double, _ b: Double) -> Bool {
+        a.formatted(.pace) == b.formatted(.pace)
     }
 }

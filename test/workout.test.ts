@@ -118,11 +118,21 @@ describe("parseWorkout — unknown pace phrase", () => {
   it("falls back and warns", () => {
     expect(parsed.segments).toHaveLength(1);
     expect(parsed.segments[0]!.activity).toBe("run");
-    expect(parsed.warnings.some((w) => w.includes("fallback"))).toBe(true);
+    expect(parsed.warnings).toEqual([
+      'No configured pace for "5 mins at an easy running pace"; using fallback 7:30 min/km',
+    ]);
   });
 
-  it("uses the fallback pace (7.5 min/km → ~667 m for 5 min)", () => {
+  it("uses the fallback pace (7:30 min/km → ~667 m for 5 min)", () => {
     expect(parsed.segments[0]!.distanceMeters).toBeCloseTo((5 / 7.5) * 1000, 5);
+  });
+});
+
+describe("parseWorkout — no walking pace", () => {
+  it("falls back and warns", () => {
+    const parsed = parseWorkout("5 mins walking", {});
+    expect(parsed.segments[0]!.paceMinPerKm).toBe(11);
+    expect(parsed.warnings).toEqual(['No "walking" pace configured; using 11:00 min/km']);
   });
 });
 
