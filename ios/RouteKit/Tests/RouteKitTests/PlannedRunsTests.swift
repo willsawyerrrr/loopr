@@ -129,8 +129,8 @@ private func event(
     }
 
     @Test func recognisesPaceWarnings() {
-        #expect(RunPlan.isPaceWarning(#"No configured pace for "tempo"; using fallback 7.5 min/km"#))
-        #expect(RunPlan.isPaceWarning(#"No "walking" pace configured; using 11 min/km"#))
+        #expect(RunPlan.isPaceWarning(#"No configured pace for "tempo"; using fallback 7:30 min/km"#))
+        #expect(RunPlan.isPaceWarning(#"No "walking" pace configured; using 11:00 min/km"#))
         #expect(!RunPlan.isPaceWarning("No segments parsed from workout text"))
     }
 }

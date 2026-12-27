@@ -40,6 +40,8 @@ docs/brand/loopr-icon.svg  Source of the app icon (rendered to 1024 px in the as
     `src/config.ts`, learned paces with their run counts, and pinned phrases. The
     effective table every route request sends is the typed paces overridden by the learned
     ones, except for pinned phrases.
+  - `PaceFormatStyle` — shows and reads a pace as `M:SS`. Stored paces and API
+    fields are decimal minutes per km.
   - `PaceSync` — sends completed and upcoming runs' notes to `POST /api/paces`
     and saves the paces learned and the phrases still missing one; see _Learned
     paces_ and _Pending paces_.
@@ -162,10 +164,12 @@ A gear on the _Runs_ tab opens:
 - **Paces** — an editable table of Runna pace phrase to min/km, seeded with the
   server defaults and sent as `paces` with each workout. A learned pace shows how many
   runs it comes from; editing it pins your value, and _Use learned pace_ returns
-  it to automatic. Deleting a phrase forgets its typed and learned paces, and a
+  it to automatic. Paces are shown and typed as
+  `M:SS` (`5:30`); a field left on anything else reverts, and leaving a pace unchanged
+  keeps its unrounded value. Deleting a phrase forgets its typed and learned paces, and a
   completed run that uses it teaches it again. When the server warns
   that a pace isn't configured, enter it on the _Runs_ tab or add the phrase here, then regenerate. _Run pace_
-  (default 7.5 min/km) is sent as `runPace` with every request: it paces run
+  (default 7:30 min/km) is sent as `runPace` with every request: it paces run
   segments without a configured phrase and estimates a plain-distance run's time.
 - **Prepare routes each morning** — off by default; see below.
 
@@ -191,7 +195,7 @@ newest first, with the listed upcoming runs' notes and the typed paces to
 
 A phrase an upcoming run uses with no typed or learned pace is pending. The
 _Runs_ tab lists pending phrases above the runs, each with a field to enter a
-pace, and a run's detail lists the ones its workout uses. Loopr can also learn the
+pace as `M:SS`, and a run's detail lists the ones its workout uses. Loopr can also learn the
 pace from the run itself. A phrase clears once a pace is entered or learned, or
 no upcoming run needs it.
 
@@ -432,7 +436,7 @@ handling, the SwiftData store, distance conversion, start-point resolution
 (chosen, default and device starts and the last-used store), the default start
 store, the display
 strings, run selection and request building from calendar events, calendar
-choice, the morning schedule time, completed-run selection, the pace table's
+choice, the morning schedule time, completed-run selection, pace formatting and parsing, the pace table's
 learn, pin and edit rules, the pace sync, and which pending paces are listed and notified about.
 
 Also covers the screenshot pipeline: OCR fixtures of real Runna screens

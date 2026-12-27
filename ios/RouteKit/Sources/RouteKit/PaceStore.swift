@@ -94,13 +94,15 @@ public struct PaceStore: @unchecked Sendable {
     }
 
     /// Minutes per km for runs without a pace phrase, and for estimating a plain-distance run.
+    /// Setting one that reads the same as the current one keeps the current one's precision.
     public var runPace: Double {
         get {
             let saved = defaults.double(forKey: runPaceKey)
             return saved > 0 ? saved : Self.defaultRunPace
         }
         nonmutating set {
-            if newValue > 0, newValue.isFinite { defaults.set(newValue, forKey: runPaceKey) }
+            guard PaceTable.isValid(newValue), !PaceTable.looksEqual(newValue, runPace) else { return }
+            defaults.set(newValue, forKey: runPaceKey)
         }
     }
 

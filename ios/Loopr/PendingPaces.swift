@@ -40,15 +40,15 @@ private struct PendingPaceRow: View {
     @State private var text = ""
 
     private var pace: Double? {
-        (try? Double(text, format: .number)).flatMap { $0 > 0 ? $0 : nil }
+        try? PaceFormatStyle().parseStrategy.parse(text)
     }
 
     var body: some View {
         HStack {
             Text(phrase)
             Spacer()
-            TextField("Pace", text: $text)
-                .keyboardType(.decimalPad)
+            TextField("Pace", text: $text, prompt: Text("M:SS"))
+                .keyboardType(.numbersAndPunctuation)
                 .multilineTextAlignment(.trailing)
                 .frame(width: 60)
                 .accessibilityLabel("Pace for \(phrase)")

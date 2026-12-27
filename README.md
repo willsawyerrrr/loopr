@@ -52,7 +52,7 @@ Invalid pins or heading are a `400`. The response then carries
 anchors (bulge position and side, heading spread) without breaking pin-through
 routing.
 
-`route.estimatedMinutes` estimates the run's duration: the workout's own timing, or the route distance at `runPace` min/km (default 7.5; body field or query param) for a plain `targetDistanceKm`. `runPace` is also the pace for run segments without a configured one.
+`route.estimatedMinutes` estimates the run's duration: the workout's own timing, or the route distance at `runPace` (decimal minutes per km, default 7.5, i.e. 7:30 min/km; body field or query param) for a plain `targetDistanceKm`. `runPace` is also the pace for run segments without a configured one.
 
 `coordinates` is the chosen route as `[lon, lat, ele?]` points, so a client can
 draw it without parsing the GPX. The response also carries a `previewUrl` — a short link
@@ -77,7 +77,7 @@ that exact route on OpenStreetMap. `?format=gpx` returns the file directly;
 }
 ```
 
-`paces` is the caller's configured table (minutes per km); its phrases are
+`paces` is the caller's configured table (decimal minutes per km); its phrases are
 recognised in steps ahead of any extracted from the text (`3km at a tempo pace`
 → `tempo pace`, `5km easy run` → `easy run`). A step that states its own pace
 (`4:25/km`) has no phrase, nor does one with only a generic word (`5km run`).

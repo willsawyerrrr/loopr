@@ -54,8 +54,8 @@ struct SettingsView: View {
                     HStack {
                         Text("Run pace")
                         Spacer()
-                        TextField("min/km", value: $runPace, format: .number.precision(.fractionLength(0...2)))
-                            .keyboardType(.decimalPad)
+                        TextField("min/km", value: $runPace, format: .pace, prompt: Text("M:SS"))
+                            .keyboardType(.numbersAndPunctuation)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 60)
                         Text("min/km").foregroundStyle(.secondary)
@@ -73,8 +73,8 @@ struct SettingsView: View {
                                     .textInputAutocapitalization(.never)
                                     .autocorrectionDisabled()
                             }
-                            TextField("min/km", value: $row.pace, format: .number.precision(.fractionLength(0...2)))
-                                .keyboardType(.decimalPad)
+                            TextField("min/km", value: $row.pace, format: .pace, prompt: Text("M:SS"))
+                                .keyboardType(.numbersAndPunctuation)
                                 .multilineTextAlignment(.trailing)
                                 .frame(width: 60)
                             Text("min/km").foregroundStyle(.secondary)
@@ -123,7 +123,7 @@ struct SettingsView: View {
         case .learned(let learned):
             Text("Learned from ^[\(learned.runs) run](inflect: true)").font(.caption).foregroundStyle(.secondary)
         case .pinned(let learned):
-            Button("Use learned pace (\(learned.minPerKm.formatted(.number.precision(.fractionLength(0...2)))))") {
+            Button("Use learned pace (\(learned.minPerKm.formatted(.pace)))") {
                 PaceStore().update { $0.unpin(row.wrappedValue.phrase) }
                 table = PaceStore().table
                 row.wrappedValue.pace = learned.minPerKm

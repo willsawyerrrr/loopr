@@ -1,4 +1,5 @@
 import { DEFAULTS } from "./config.js";
+import { formatPace } from "./pace-format.js";
 
 export type Activity = "walk" | "run";
 
@@ -161,7 +162,7 @@ function classify(
     const configured = paces["walking"];
     if (configured === undefined && specPace == null) {
       warnings.push(
-        `No "walking" pace configured; using ${WALK_FALLBACK_MIN_PER_KM} min/km`,
+        `No "walking" pace configured; using ${formatPace(WALK_FALLBACK_MIN_PER_KM)} min/km`,
       );
     }
     return {
@@ -188,7 +189,7 @@ function classify(
 
   const label = RUN_CUES.test(part) ? "pace" : "activity or pace";
   warnings.push(
-    `No configured ${label} for "${part.trim()}"; using fallback ${fallbackRunPaceMinPerKm} min/km`,
+    `No configured ${label} for "${part.trim()}"; using fallback ${formatPace(fallbackRunPaceMinPerKm)} min/km`,
   );
   return { activity: "run", paceMinPerKm: fallbackRunPaceMinPerKm, paceKnown: false };
 }
