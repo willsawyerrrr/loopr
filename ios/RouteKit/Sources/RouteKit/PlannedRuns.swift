@@ -58,16 +58,22 @@ public enum RunPlan {
     /// The most completed runs to learn paces from.
     public static let completedLimit = 30
 
-    /// All-day events starting in `[startOfToday, startOfToday + 8 days)`, earliest first.
+    /// All-day runs starting in `[startOfToday, startOfToday + 8 days)`, earliest first.
     public static func upcoming(
         _ events: [CalendarEvent], now: Date = .now, calendar: Calendar = .current
     ) -> [PlannedRun] {
         let start = calendar.startOfDay(for: now)
         guard let end = calendar.date(byAdding: .day, value: windowDays, to: start) else { return [] }
         return events
-            .filter { $0.isAllDay && $0.startDate >= start && $0.startDate < end }
+            .filter { $0.isAllDay && isRun($0) && $0.startDate >= start && $0.startDate < end }
             .sorted { $0.startDate < $1.startDate }
             .map { run(from: $0, calendar: calendar) }
+    }
+
+    /// Whether `event` is a run rather than another Runna workout, such as strength (🏋️) or stretching (🧎‍♂️).
+    /// Runna starts every run's title with 🏃, in any skin tone or gender.
+    static func isRun(_ event: CalendarEvent) -> Bool {
+        event.title.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.first == "\u{1F3C3}"
     }
 
     /// The start of the window, for querying the calendar.

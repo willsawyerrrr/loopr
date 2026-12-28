@@ -17,7 +17,7 @@ private func date(_ string: String) -> Date {
 }
 
 private func event(
-    _ id: String, _ start: String, title: String = "Easy Run", notes: String? = "5km at conversational pace",
+    _ id: String, _ start: String, title: String = "🏃 Easy Run • 5km", notes: String? = "5km at conversational pace",
     allDay: Bool = true
 ) -> CalendarEvent {
     CalendarEvent(identifier: id, title: title, notes: notes, startDate: date(start), isAllDay: allDay)
@@ -37,6 +37,16 @@ private func event(
         ]
         let runs = RunPlan.upcoming(events, now: now, calendar: utc)
         #expect(runs.map(\.key) == ["today|2026-09-22", "soon|2026-09-23", "late|2026-09-28"])
+    }
+
+    @Test func leavesOutWorkoutsThatAreNotRuns() {
+        let titles = [
+            "🏋️ Strong Foundation • 55m - 65m", "🧎‍♂️ Stretch & Stability Session 2 • 25m", "Rest day", "",
+            "🏃 Walk Run • 2km", " 🏃🏽‍♀️ Easy Run • 2km",
+        ]
+        let events = titles.map { event($0, "2026-09-23T00:00:00Z", title: $0) }
+        let runs = RunPlan.upcoming(events, now: now, calendar: utc)
+        #expect(runs.map(\.title) == ["🏃 Walk Run • 2km", "🏃🏽‍♀️ Easy Run • 2km"])
     }
 
     @Test func includesTodaysRunThatStartedAtMidnight() {
