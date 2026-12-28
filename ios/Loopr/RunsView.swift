@@ -79,7 +79,7 @@ struct RunsView: View {
         case .loaded(let runs) where runs.isEmpty:
             ContentUnavailableView(
                 "No runs planned", systemImage: "figure.run",
-                description: Text("Nothing on the calendar in the next \(RunPlan.windowDays) days."))
+                description: Text("No runs on the calendar in the next \(RunPlan.windowDays) days."))
         case .loaded(let runs):
             List {
                 let pending = PendingPaces.shared.phrases

@@ -31,7 +31,7 @@ docs/brand/loopr-icon.svg  Source of the app icon (rendered to 1024 px in the as
   - `StartPlace` / `DefaultStartStore` — a chosen start (point and optional
     name) and the _Default start_ from Settings, kept in `UserDefaults`.
   - `RunPlan` / `CalendarEvent` / `PlannedRun` — the pure calendar logic, with no
-    EventKit import: picks all-day events in `[start of today, +8 days)`
+    EventKit import: picks all-day runs in `[start of today, +8 days)`
     earliest first, selects the completed runs' notes, builds the workout request from an event, chooses the
     calendar (`Runna`, case-insensitive contains, unless one is chosen) and
     computes the next 06:00.
@@ -80,7 +80,9 @@ docs/brand/loopr-icon.svg  Source of the app icon (rendered to 1024 px in the as
 ## Runs tab
 
 Lists the runs on the Runna calendar from the start of today through the next 8
-days: all-day events only, earliest first. Each row shows the title and date;
+days: all-day events whose title starts with 🏃, earliest first. Runna's other
+workouts, such as strength (🏋️) and stretching (🧎‍♂️), are left out here, in the
+morning refresh and in pending paces. Each row shows the title and date;
 once a route exists it also shows the distance and a checkmark.
 
 - **Calendar access:** the app asks for full calendar access
