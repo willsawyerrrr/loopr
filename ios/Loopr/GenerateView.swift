@@ -12,7 +12,9 @@ struct GenerateView: View {
     @State private var shape = RouteShape()
     @State private var usedShape = RouteShape()
     @State private var usedStart: ResolvedStart?
-    @State private var showShape = false
+    /// Whether a route has been made, so the next one should differ.
+    @State private var hasRoute = false
+    @State private var readingScreenshot = false
 
     private let service = RouteService.traced()
 
@@ -31,18 +33,11 @@ struct GenerateView: View {
                         Stepper(value: $distanceKm, in: 1...50, step: 0.5) {
                             LabeledContent("Distance", value: "\(distanceKm.formatted(.number.precision(.fractionLength(0...1)))) km")
                         }
-                        PreferenceSliders()
-                        ShapeRow(shape: shape) { showShape = true }
-                        Button(action: generate) {
-                            HStack {
-                                Text("Generate route")
-                                if case .loading = phase {
-                                    Spacer()
-                                    ProgressView()
-                                }
-                            }
-                        }
-                        .disabled(isLoading)
+                        ScreenshotDistanceRows(distanceKm: $distanceKm, reading: $readingScreenshot)
+                        RouteOptions(
+                            shape: $shape, targetKm: distanceKm, hasRoute: hasRoute, busy: isLoading, generate: generate
+                        )
+                        .disabled(readingScreenshot)
                     }
 
                     switch phase {
@@ -53,7 +48,7 @@ struct GenerateView: View {
                     case .done(let response, let points):
                         RouteResultSections(
                             response: response, points: points, pins: usedShape.pins, shape: usedShape,
-            startLabel: usedStart?.label, savedID: $savedID)
+                            startLabel: usedStart?.label, savedID: $savedID)
                     }
                 }
                 .onChange(of: resultID) {
@@ -62,7 +57,6 @@ struct GenerateView: View {
                 }
             }
             .navigationTitle("Loopr")
-            .sheet(isPresented: $showShape) { ShapeSheet(shape: $shape, targetKm: distanceKm) }
         }
     }
 
@@ -75,7 +69,6 @@ struct GenerateView: View {
     }
 
     private func generate() {
-        let regenerate = if case .done = phase { true } else { false }
         phase = .loading
         savedID = nil
         usedShape = shape
@@ -93,10 +86,15 @@ struct GenerateView: View {
                     greenPreference: green
                 )
                 request = usedShape.applied(to: request)
-                if regenerate { request = request.regenerated() }
+                if hasRoute { request = request.regenerated() }
                 let response = try await service.generate(request)
                 let points = response.resolvedPoints()
-                phase = points.isEmpty ? .failed("The route had no geometry.") : .done(response, points)
+                if points.isEmpty {
+                    phase = .failed("The route had no geometry.")
+                } else {
+                    hasRoute = true
+                    phase = .done(response, points)
+                }
             } catch {
                 Log.error("Route generation failed", error: error)
                 phase = .failed(error.localizedDescription)

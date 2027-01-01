@@ -24,7 +24,7 @@ enum PaceLearning {
         defer { PendingPaces.shared.reload() }
         guard RunCalendar.access == .granted, let upcoming = RunCalendar.upcomingRuns() else { return }
         do {
-            let outcome = try await PaceSync(service: .tracedPaces(timeout: timeout)).run(
+            let outcome = try await PaceSync(service: .tracedQueries(timeout: timeout)).run(
                 completed: RunCalendar.completedNotes(),
                 upcoming: upcoming.map(\.notes).filter { !$0.isEmpty })
             if case .synced(let learned) = outcome {

@@ -88,21 +88,41 @@ public struct RouteResponse: Decodable, Sendable {
     public var previewUrl: String?
     /// Present once the API returns geometry directly; otherwise read from `gpx`.
     public var coordinates: [RoutePoint]?
-    /// Present for workout requests; a manual distance carries an always-passing one.
-    public var checksum: WorkoutChecksum?
-    /// The parsed workout steps; empty for a manual distance.
-    public var segments: [WorkoutSegment]?
-
-    /// The distance of the running steps alone, or `nil` when the response carries no steps.
-    public var runKm: Double? {
-        guard let segments, !segments.isEmpty else { return nil }
-        return segments.filter { $0.activity == "run" }.reduce(0) { $0 + $1.distanceMeters } / 1000
-    }
 
     /// The route geometry, taken from `coordinates` or, when absent, parsed from `gpx`.
     public func resolvedPoints() -> [RoutePoint] {
         if let coordinates, !coordinates.isEmpty { return coordinates }
         return GPXParser.points(in: gpx)
+    }
+}
+
+/// Body of `POST /api/distance`.
+public struct WorkoutDistanceRequest: Encodable, Sendable {
+    /// The workout text, in the form of a Runna event's Notes.
+    public var workout: String
+    /// Pace phrase (lowercased) to minutes per km.
+    public var paces: [String: Double]
+    /// Minutes per km for runs without a stated pace; filled from `PaceStore` when `nil`.
+    public var runPace: Double?
+
+    public init(workout: String, paces: [String: Double]) {
+        self.workout = workout
+        self.paces = paces
+    }
+}
+
+/// The JSON returned by `POST /api/distance`.
+public struct WorkoutDistance: Decodable, Sendable {
+    public var targetDistanceKm: Double
+    /// The parsed workout steps.
+    public var segments: [WorkoutSegment]
+    public var checksum: WorkoutChecksum
+    public var warnings: [String]
+
+    /// The distance of the running steps alone, or `nil` when there are no steps.
+    public var runKm: Double? {
+        guard !segments.isEmpty else { return nil }
+        return segments.filter { $0.activity == "run" }.reduce(0) { $0 + $1.distanceMeters } / 1000
     }
 }
 

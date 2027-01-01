@@ -20,7 +20,8 @@ docs/brand/loopr-icon.svg  Source of the app icon (rendered to 1024 px in the as
     Runna workout (`workout`, `title`, `date`, `paces`), plus the start
     `[lon, lat]` and the hills/green preferences. `RouteRequest.regenerated()`
     adds a random `variant` (1–1,000,000) so the server returns a different loop
-    than the last one; first generations send none.
+    than the last one; first generations send none. `distance(of:)` posts a
+    workout and the paces to `POST /api/distance`.
   - `RouteShape` — the start (with an optional name), the pins (at most 3) and
     rough heading (degrees clockwise from north, normalised to `[0, 360)`;
     `CompassPoint` maps `N`…`NW` to and from degrees) that steer a loop. Shapes
@@ -46,10 +47,10 @@ docs/brand/loopr-icon.svg  Source of the app icon (rendered to 1024 px in the as
     and saves the paces learned and the phrases still missing one; see _Learned
     paces_ and _Pending paces_.
   - `RouteResponse` — decodes `gpx`, `filename`, `route`, `warnings`,
-    `previewUrl`, `coordinates`, `segments` and `checksum`. `resolvedPoints()`
+    `previewUrl` and `coordinates`. `resolvedPoints()`
     uses `coordinates` when the API returns them and otherwise parses the
     points out of `gpx`.
-  - `OCRLayout` / `WorkoutText` / `WorkoutOutline` / `ScreenshotRoutePipeline` —
+  - `OCRLayout` / `WorkoutText` / `WorkoutOutline` / `ScreenshotDistancePipeline` —
     the screenshot logic (see below), pure and free of Vision.
   - `SavedRoute` — the SwiftData model (metadata, estimated minutes, coordinates, server warnings,
     the shape used, where it started from and, for calendar runs, the event key); `SavedRoute.makeContainer()` opens
@@ -65,16 +66,17 @@ docs/brand/loopr-icon.svg  Source of the app icon (rendered to 1024 px in the as
     `LastStartStore` holds the last device location only: a chosen or default
     start never overwrites it, a real fix always does.
   - `RouteFormat` — the shared distance / name / subtitle strings.
-- **`Loopr`** is the UI: a _Runs_ tab (upcoming Runna runs, and a _From
-  screenshot_ button), a _Generate_ tab
-  (distance, hills, green, shape, map, save, share GPX; the route starts at the chosen or default start, else the current location) and
+- **`Loopr`** is the UI: a _Runs_ tab (upcoming Runna runs), a _Generate_ tab
+  (distance, set by hand or from a workout screenshot, hills, green, shape, map, save, share GPX; the route starts at the chosen or default start, else the current location) and
   a _Saved_ tab (list, detail map, swipe to delete, share GPX). The _Shape route_
-  sheet (`ShapeSheet`) is shared by the _Generate_ tab and the run detail. The EventKit
+  sheet (`ShapeSheet`) belongs to `RouteOptions`, the hills, green, shape and
+  Generate/Regenerate controls the _Generate_ tab and the run detail share, so both
+  offer the same options. The EventKit
   adapter (`RunCalendar`), route generation for a run (`RunPreparation`) and the
   background refresh (`MorningRefresh`) live here, as does the calendar side of
   learning paces (`PaceLearning`), as do the Vision and
-  Foundation Models code for screenshots (`ScreenshotOCR`, `WorkoutRewriter`). Generating again on the
-  _Generate_ tab, _Regenerate_ on a run and the snippet's **Regenerate** all send
+  Foundation Models code for screenshots (`ScreenshotOCR`, `WorkoutRewriter`). _Regenerate_ on
+  the _Generate_ tab, on a run and on the snippet sends
   a fresh `variant`.
 
 ## Runs tab
@@ -136,7 +138,6 @@ with a map centred on the start. The row shows the current shape (`Custom start 
   can be shaped before it is first generated. Morning refresh reuses the saved
   shape, or none.
 - Siri and Shortcuts requests are not shaped and use the default start, if any.
-- The _From screenshot_ screen has no shape either: it uses the default start.
 
 Limits:
 
@@ -273,20 +274,20 @@ Shortcut). _"Open `<route>` in Loopr"_ opens a saved route.
 
 ## Route from a screenshot
 
-A screenshot of the Runna workout screen turns into a route the same way a
-calendar run does: the recognised text is sent to `POST /api/route` as
-`workout`, and the server's parser works out the distance.
+A screenshot of the Runna workout screen supplies a route's distance: the
+recognised text is sent to `POST /api/distance`, whose parser is the one calendar
+runs use, and the route is then generated like any other of that distance.
 
 **Getting the image.** iOS has no API to capture another app's screen, and
 Siri's on-screen awareness only exposes an app's own content, so Siri can't read
 Runna. "The current Runna screen" therefore means a screenshot:
 
-- **In the app:** on the _Runs_ tab, _From screenshot_ opens a sheet with a
+- **In the app:** on the _Generate_ tab, _Distance from screenshot_ opens a
   `PhotosPicker` limited to screenshots (newest first, no Photos permission
-  needed) and a paste button for an image on the clipboard. The sheet shows the
-  recognised text in an editor; correct it and _Make route from this text_ to
-  regenerate. The result is the same as everywhere else: map, stats, warnings,
-  _Save route_ and _Share GPX_.
+  needed), beside a paste button for an image on the clipboard. It sets
+  _Distance_ and nothing else: adjust it, set hills, green and shape, then
+  generate and regenerate as usual. The route is named and timed as one of that
+  distance, not as the workout.
 - **From Shortcuts, Back Tap or the Action Button:** `CreateRouteFromScreenshotIntent`
   takes an image (`IntentFile`) and runs in the background. Build a one-action
   shortcut, _Take Screenshot_ followed by _Create Route from Screenshot_, then
@@ -321,8 +322,8 @@ The `Type • Nkm` line under the title is not sent. That figure counts only the
 running, so the server's checksum, which compares it with the whole workout,
 would flag a correct parse. It is checked separately instead (below).
 
-**Checks and fallbacks.** `ScreenshotRoutePipeline` accepts the response only
-when:
+**Checks and fallbacks.** `ScreenshotDistancePipeline` accepts the
+distance only when:
 
 1. `checksum.ok` is true, and
 2. when the screen states a running distance, the parsed running steps
@@ -334,21 +335,20 @@ Foundation Models rewrites the recognised lines into structured steps
 (`@Generable`: blocks of `repeats` and `steps`, rendered to Notes-style text by
 `WorkoutOutline`) and the request is retried once. If that doesn't pass either,
 or the model is unavailable, or there isn't time left in an intent's budget, the
-problems are shown verbatim, the recognised text stays editable, and a manual
-distance (prefilled with the best guess) generates a loop from the existing
-manual request. In the intent this is the _Distance_ parameter's prompt. A route
-with a wrong distance is never returned silently.
+problems are shown verbatim under _Distance_, which is set to the best guess, if
+any, for you to check. In the intent this is the _Distance_ parameter's prompt. A
+wrong distance is never used silently.
 
 A workout with no stated running distance (a time-based walk/run) has nothing to
-check against, so its route is returned with a note that the distance comes from
-the steps at the pace settings. A rewritten workout is noted too. Edited text is
-sent as written, without a rewrite.
+check against, so a note says its distance comes from the steps at the pace
+settings. A rewritten workout is noted too, as are
+the server's warnings.
 
 **Limits.**
 
 - The intent shares the ~30 s background budget: location and recognition
-  overlap and the requests together get 20 s, so the rewrite retry is skipped
-  when less than 8 s remains.
+  overlap, reading the distance gets 12 s (the rewrite retry is skipped when less
+  than 8 s of it remains), and the route request gets what is left of 22 s.
 - The recognition fixtures are Vision's output (macOS) for real screenshots of a
   distance-based continuous run and a distance-based walk/run with a repeat,
   plus the structure of a time-based walk/run. Other layouts (long workouts that

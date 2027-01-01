@@ -232,20 +232,18 @@ private func responseBody(
     let minutes = statedMinutes.map { "\($0)" } ?? "null"
     return Data(
         """
-        {"gpx":"<gpx/>","filename":"route.gpx","targetDistanceKm":\(runKm + walkKm),
-         "route":{"distanceKm":\(runKm + walkKm),"ascentM":10,"descentM":10,"elevationGainPerKm":3,
-                  "hilliness":"flat","greenScore":0},
+        {"targetDistanceKm":\(runKm + walkKm),
          "segments":[{"activity":"walk","distanceMeters":\(walkKm * 1000)},{"activity":"run","distanceMeters":\(runKm * 1000)}],
          "checksum":{"ok":\(ok),"statedMinutes":\(minutes),"statedKm":\(stated),
                      "computedMinutes":\(computedMinutes),"computedKm":\(computedKm ?? runKm + walkKm)},
-         "warnings":["a warning"],"coordinates":[[151.2,-33.8],[151.3,-33.9]]}
+         "warnings":["a warning"]}
         """.utf8)
 }
 
 private func pipeline(
-    calls: Calls, rewrite: ScreenshotRoutePipeline.Rewriter? = nil, budget: Duration? = nil,
+    calls: Calls, rewrite: ScreenshotDistancePipeline.Rewriter? = nil, budget: Duration? = nil,
     respond: @escaping @Sendable (String) -> (Int, Data)
-) -> ScreenshotRoutePipeline {
+) -> ScreenshotDistancePipeline {
     let service = RouteService(baseURL: URL(string: "https://example.com")!) { request in
         let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
         let workout = body?["workout"] as? String ?? ""
@@ -253,29 +251,27 @@ private func pipeline(
         let (status, data) = respond(workout)
         return (data, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
     }
-    return ScreenshotRoutePipeline(service: service, rewrite: rewrite, budget: budget)
+    return ScreenshotDistancePipeline(service: service, rewrite: rewrite, budget: budget)
 }
-
-private let start = RoutePoint(longitude: 151.2, latitude: -33.8)
 
 @Suite struct PipelineTests {
     @Test func sendsTheTextAsAWorkout() async throws {
         let calls = Calls()
         let workout = WorkoutText.read(OCRLayout.lines(from: fragments(walkRunScreen)))
         let outcome = try await pipeline(calls: calls) { _ in (200, responseBody(runKm: 2.5, walkKm: 1.1)) }
-            .route(for: workout, start: start, date: "2026-09-22")
+            .distance(of: workout)
         #expect(calls.workouts == [Expected.walkRun])
-        guard case .route(let route) = outcome else { Issue.record("expected a route"); return }
-        #expect(route.crossChecked)
-        #expect(!route.rewritten)
+        guard case .confirmed(let distance) = outcome else { Issue.record("expected a distance"); return }
+        #expect(distance.crossChecked)
+        #expect(!distance.rewritten)
     }
 
     @Test func acceptsAWorkoutWithNoStatedTotalButDoesNotClaimItWasChecked() async throws {
         let workout = WorkoutText.read(timedWalkRunLines)
         let outcome = try await pipeline(calls: Calls()) { _ in (200, responseBody(runKm: 0.4, walkKm: 2.8)) }
-            .route(for: workout, start: start, date: "2026-09-22")
-        guard case .route(let route) = outcome else { Issue.record("expected a route"); return }
-        #expect(!route.crossChecked)
+            .distance(of: workout)
+        guard case .confirmed(let distance) = outcome else { Issue.record("expected a distance"); return }
+        #expect(!distance.crossChecked)
     }
 
     @Test func rewritesOnceWhenTheRunningDistanceDisagrees() async throws {
@@ -283,37 +279,36 @@ private let start = RoutePoint(longitude: 151.2, latitude: -33.8)
         let workout = RecognisedWorkout(text: "garbled", title: nil, statedRunKm: 2.5)
         let outcome = try await pipeline(calls: calls, rewrite: { _ in "2 reps of:\n• 1.25km at a conversational pace" }) {
             $0 == "garbled" ? (200, responseBody(runKm: 0.5)) : (200, responseBody(runKm: 2.5))
-        }.route(for: workout, start: start, date: "2026-09-22")
+        }.distance(of: workout)
         #expect(calls.workouts == ["garbled", "2 reps of:\n• 1.25km at a conversational pace"])
-        guard case .route(let route) = outcome else { Issue.record("expected a route"); return }
-        #expect(route.rewritten)
-        #expect(route.text.hasPrefix("2 reps of:"))
+        guard case .confirmed(let distance) = outcome else { Issue.record("expected a distance"); return }
+        #expect(distance.rewritten)
+        #expect(distance.km == 2.7)
     }
 
     @Test func asksForADistanceWhenThereIsNoRewriter() async throws {
         let workout = RecognisedWorkout(text: "garbled", title: nil, statedRunKm: 2.5)
         let outcome = try await pipeline(calls: Calls()) { _ in (200, responseBody(runKm: 0.5, walkKm: 0.5)) }
-            .route(for: workout, start: start, date: "2026-09-22")
-        guard case .needsManualDistance(let request) = outcome else { Issue.record("expected a prompt"); return }
-        #expect(request.problems == ["The screen shows 2.5 km of running but the steps add up to 0.5 km.", "a warning"])
-        #expect(request.suggestedKm == 1)
-        #expect(request.text == "garbled")
+            .distance(of: workout)
+        guard case .unconfirmed(let problems, let suggestedKm) = outcome else { Issue.record("expected problems"); return }
+        #expect(problems == ["The screen shows 2.5 km of running but the steps add up to 0.5 km.", "a warning"])
+        #expect(suggestedKm == 1)
     }
 
     @Test func asksForADistanceWhenTheRewriteDoesNotHelpEither() async throws {
         let calls = Calls()
         let workout = RecognisedWorkout(text: "garbled", title: nil, statedRunKm: 2.5)
         let outcome = try await pipeline(calls: calls, rewrite: { _ in "still wrong" }) { _ in (200, responseBody(runKm: 0.5)) }
-            .route(for: workout, start: start, date: "2026-09-22")
+            .distance(of: workout)
         #expect(calls.workouts.count == 2)
-        guard case .needsManualDistance = outcome else { Issue.record("expected a prompt"); return }
+        guard case .unconfirmed = outcome else { Issue.record("expected problems"); return }
     }
 
     @Test func doesNotRetryWhenTheRewriterHasNothingNew() async throws {
         let calls = Calls()
         let workout = RecognisedWorkout(text: "garbled", title: nil, statedRunKm: 2.5)
         _ = try await pipeline(calls: calls, rewrite: { _ in nil }) { _ in (200, responseBody(runKm: 0.5)) }
-            .route(for: workout, start: start, date: "2026-09-22")
+            .distance(of: workout)
         #expect(calls.workouts.count == 1)
     }
 
@@ -322,19 +317,19 @@ private let start = RoutePoint(longitude: 151.2, latitude: -33.8)
         let workout = RecognisedWorkout(text: "garbled", title: nil, statedRunKm: 2.5)
         let outcome = try await pipeline(calls: calls, rewrite: { _ in "fixed" }, budget: .seconds(2)) { _ in
             (200, responseBody(runKm: 0.5))
-        }.route(for: workout, start: start, date: "2026-09-22")
+        }.distance(of: workout)
         #expect(calls.workouts.count == 1)
-        guard case .needsManualDistance = outcome else { Issue.record("expected a prompt"); return }
+        guard case .unconfirmed = outcome else { Issue.record("expected problems"); return }
     }
 
     @Test func rejectsAFailedServerChecksum() async throws {
         let workout = RecognisedWorkout(text: "Walk Run • 6km\n2km walking", title: nil, statedRunKm: nil)
         let outcome = try await pipeline(calls: Calls()) { _ in
             (200, responseBody(runKm: 0, walkKm: 2, statedKm: 6, ok: false, computedKm: 2))
-        }.route(for: workout, start: start, date: "2026-09-22")
-        guard case .needsManualDistance(let request) = outcome else { Issue.record("expected a prompt"); return }
-        #expect(request.problems.first == "The workout says 6 km but its steps add up to 2 km.")
-        #expect(request.suggestedKm == 6)
+        }.distance(of: workout)
+        guard case .unconfirmed(let problems, let suggestedKm) = outcome else { Issue.record("expected problems"); return }
+        #expect(problems.first == "The workout says 6 km but its steps add up to 2 km.")
+        #expect(suggestedKm == 6)
     }
 
     @Test func reportsMinutesMismatches() {
@@ -347,34 +342,47 @@ private let start = RoutePoint(longitude: 151.2, latitude: -33.8)
     @Test func passesServerUnparseableErrorsOnVerbatim() async throws {
         let body = Data(#"{"error":"Could not derive a target distance from the workout text","detail":"No segments parsed from workout text"}"#.utf8)
         let outcome = try await pipeline(calls: Calls()) { _ in (422, body) }
-            .route(for: RecognisedWorkout(text: "x", title: nil, statedRunKm: nil), start: start, date: "2026-09-22")
-        guard case .needsManualDistance(let request) = outcome else { Issue.record("expected a prompt"); return }
+            .distance(of: RecognisedWorkout(text: "x", title: nil, statedRunKm: nil))
+        guard case .unconfirmed(let problems, let suggestedKm) = outcome else { Issue.record("expected problems"); return }
         #expect(
-            request.problems == [
+            problems == [
                 "Could not derive a target distance from the workout text", "No segments parsed from workout text",
             ])
-        #expect(request.suggestedKm == nil)
+        #expect(suggestedKm == nil)
     }
 
     @Test func otherServerErrorsPropagate() async {
         let body = Data(#"{"error":"Trail Router failed"}"#.utf8)
         await #expect(throws: RouteServiceError.self) {
             _ = try await pipeline(calls: Calls()) { _ in (502, body) }
-                .route(for: RecognisedWorkout(text: "x", title: nil, statedRunKm: nil), start: start, date: "2026-09-22")
+                .distance(of: RecognisedWorkout(text: "x", title: nil, statedRunKm: nil))
         }
     }
 
-    @Test func explainsHowTheDistanceWasReached() throws {
-        let response = try JSONDecoder().decode(RouteResponse.self, from: responseBody(runKm: 2.5))
-        let plain = ScreenshotRoute(response: response, text: "", rewritten: false, crossChecked: true)
-        #expect(plain.notes.isEmpty)
-        let unchecked = ScreenshotRoute(response: response, text: "", rewritten: true, crossChecked: false)
-        #expect(unchecked.notes.count == 2)
+    @Test func explainsHowTheDistanceWasReached() {
+        #expect(ScreenshotDistance(km: 3, warnings: [], rewritten: false, crossChecked: true).notes.isEmpty)
+        let unchecked = ScreenshotDistance(km: 3, warnings: ["a warning"], rewritten: true, crossChecked: false)
+        #expect(unchecked.notes.count == 3)
+        #expect(unchecked.notes.last == "a warning")
     }
 
     @Test func decodesSegmentsAndRunKm() throws {
-        let response = try JSONDecoder().decode(RouteResponse.self, from: responseBody(runKm: 2.5, walkKm: 1))
+        let response = try JSONDecoder().decode(WorkoutDistance.self, from: responseBody(runKm: 2.5, walkKm: 1))
         #expect(response.runKm == 2.5)
-        #expect(response.checksum?.ok == true)
+        #expect(response.checksum.ok)
+    }
+
+    @Test func postsToTheDistanceEndpoint() async throws {
+        let service = RouteService(baseURL: URL(string: "https://example.com")!) { request in
+            #expect(request.url?.path() == "/api/distance")
+            let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any]
+            #expect(body?["runPace"] is Double)
+            #expect(body?["start"] == nil)
+            return (
+                responseBody(runKm: 2.5),
+                HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            )
+        }
+        _ = try await service.distance(of: WorkoutDistanceRequest(workout: "2.5km", paces: [:]))
     }
 }

@@ -60,6 +60,11 @@ draw it without parsing the GPX. The response also carries a `previewUrl` — a 
 that exact route on OpenStreetMap. `?format=gpx` returns the file directly;
 `?format=html` returns the same map page rendered from a fresh route.
 
+`POST` `/api/distance` works out a workout's distance without generating a route.
+It takes `workout`, `paces` and `runPace` as `/api/route` does and returns the same
+`targetDistanceKm`, `segments`, `checksum` and `warnings`. Text with no distance is
+a `422` with `error` and `detail`.
+
 `POST` `/api/paces` learns paces from completed Runna calendar events:
 
 ```json
@@ -97,8 +102,8 @@ upcoming runs, and generates, views, saves and exports a route for each from
 pace you type is used until a run teaches one, and phrases an
 upcoming run needs a pace for are listed, with a notification. It can also prepare the next route each morning and notify you.
 You share the GPX to the Runna app, then attach it there (planned workout → Add
-Route → Custom GPX). It also makes a route from a screenshot of a Runna workout — from the
-app, or from the Shortcuts app via Back Tap or the Action Button. See
+Route → Custom GPX). It also reads a route's distance from a screenshot of a Runna workout — on the
+_Generate_ tab, or from the Shortcuts app via Back Tap or the Action Button. See
 `docs/feat/ios-app/overview.md`.
 
 ## Development
