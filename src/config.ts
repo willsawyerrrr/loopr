@@ -48,3 +48,16 @@ export const DEFAULT_PACES: Record<string, number> = {
   walking: 11.0,
   "conversational pace": 7.5,
 };
+
+/** `DEFAULT_PACES` with the usable entries of `overrides` on top, phrases lowercased. */
+export function mergePaces(overrides: unknown): Record<string, number> {
+  const merged: Record<string, number> = { ...DEFAULT_PACES };
+  if (overrides && typeof overrides === "object") {
+    for (const [phrase, pace] of Object.entries(overrides as Record<string, unknown>)) {
+      if (typeof pace === "number" && Number.isFinite(pace)) {
+        merged[phrase.toLowerCase()] = pace;
+      }
+    }
+  }
+  return merged;
+}

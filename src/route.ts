@@ -99,6 +99,43 @@ function slug(value: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+export interface WorkoutDistance {
+  targetDistanceKm: number;
+  segments: Segment[];
+  checksum: ParsedWorkout["checksum"];
+  warnings: string[];
+}
+
+function parseTarget(
+  workout: string,
+  paces: Record<string, number>,
+  runPace: number,
+): ParsedWorkout {
+  const parsed = parseWorkout(workout, paces, { fallbackRunPaceMinPerKm: runPace });
+  if (parsed.targetDistanceMeters <= 0) {
+    throw new RouteParseError(
+      "Could not derive a target distance from the workout text",
+      parsed.warnings.join("; "),
+    );
+  }
+  return parsed;
+}
+
+/** The loop distance `generateRoute` targets for `workout`. Throws `RouteParseError` when there is none. */
+export function workoutDistance(
+  workout: string,
+  paces: Record<string, number>,
+  runPace: number = DEFAULTS.fallbackRunPaceMinPerKm,
+): WorkoutDistance {
+  const parsed = parseTarget(workout, paces, runPace);
+  return {
+    targetDistanceKm: round2(parsed.targetDistanceMeters / 1000),
+    segments: parsed.segments,
+    checksum: parsed.checksum,
+    warnings: parsed.warnings,
+  };
+}
+
 const EMPTY_CHECKSUM: ParsedWorkout["checksum"] = {
   statedMinutes: null,
   statedKm: null,
@@ -128,15 +165,7 @@ export async function generateRoute(
   let targetMeters: number;
 
   if (hasWorkout) {
-    const parsed = parseWorkout(workout, config.paces, {
-      fallbackRunPaceMinPerKm: runPace,
-    });
-    if (parsed.targetDistanceMeters <= 0) {
-      throw new RouteParseError(
-        "Could not derive a target distance from the workout text",
-        parsed.warnings.join("; "),
-      );
-    }
+    const parsed = parseTarget(workout, config.paces, runPace);
     segments = parsed.segments;
     checksum = parsed.checksum;
     warnings.push(...parsed.warnings);

@@ -9,8 +9,8 @@ extension RouteService {
 }
 
 extension RouteService {
-    /// A service for `POST /api/paces`, whose requests are traced.
-    static func tracedPaces(timeout: TimeInterval) -> RouteService {
+    /// A service for the requests that make no route (`/api/paces`, `/api/distance`), which are traced.
+    static func tracedQueries(timeout: TimeInterval) -> RouteService {
         RouteService(timeout: timeout) { try await URLSession.shared.tracedData(for: $0) }
     }
 }

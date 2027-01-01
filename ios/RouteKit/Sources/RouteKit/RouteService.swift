@@ -41,6 +41,13 @@ public struct RouteService: Sendable {
         return try await post(request, to: "api/route", timeout: timeout)
     }
 
+    /// Works out a workout's distance without generating a route; `timeout` overrides the service's default for this call.
+    public func distance(of request: WorkoutDistanceRequest, timeout: TimeInterval? = nil) async throws -> WorkoutDistance {
+        var request = request
+        request.runPace = request.runPace ?? PaceStore().runPace
+        return try await post(request, to: "api/distance", timeout: timeout)
+    }
+
     /// Works out paces from completed runs' notes.
     public func learnPaces(_ request: PacesRequest) async throws -> PacesResponse {
         try await post(request, to: "api/paces")

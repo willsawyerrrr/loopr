@@ -30,28 +30,25 @@ struct CreateRouteFromScreenshotIntent: AppIntent {
 
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog & ShowsSnippetIntent {
         // The whole run must fit the ~30 s background limit: recognition and the location fix overlap,
-        // and the requests get what's left of the budget.
+        // and the route request gets what reading the distance leaves of the budget.
+        let deadline = ContinuousClock.now + .seconds(22)
         async let start = StartResolver().resolve { try await RouteCreation.currentPoint() }
 
         if let distance {
-            let resolved = try await start
             let draft = try await RouteGenerator.makeDraft(
-                targetKm: RouteDistance.kilometres(from: distance), start: resolved)
+                targetKm: RouteDistance.kilometres(from: distance), start: try await start)
             return RouteCreation.present(draft)
         }
 
-        let recognised = try await ScreenshotOCR.recognise(screenshot.data)
-        let resolved = try await start
-        let pipeline = ScreenshotRouting.pipeline(rewriting: recognised.lines, budget: .seconds(20), timeout: 20)
-        switch try await pipeline.route(for: recognised.workout, start: resolved.point, date: ScreenshotRouting.today) {
-        case .needsManualDistance(let request):
-            let problems = request.problems.joined(separator: " ")
-            throw $distance.needsValueError("\(problems) How far should the route be?")
-        case .route(let route):
-            let draft = try await RouteGenerator.draft(
-                from: route.response, targetKm: route.response.targetDistanceKm, start: resolved)
+        switch try await ScreenshotReader.distance(in: screenshot.data, budget: .seconds(12)) {
+        case .unconfirmed(let problems, _):
+            throw $distance.needsValueError("\(problems.joined(separator: " ")) How far should the route be?")
+        case .confirmed(let workout):
+            let resolved = try await start
+            let remaining = ContinuousClock.now.duration(to: deadline) / .seconds(1)
+            let draft = try await RouteGenerator.makeDraft(targetKm: workout.km, start: resolved, timeout: max(5, remaining))
             return RouteCreation.present(
-                draft, detail: " from your workout", notes: route.notes + route.response.warnings)
+                draft, detail: " from your workout", notes: workout.notes + draft.response.warnings)
         }
     }
 }

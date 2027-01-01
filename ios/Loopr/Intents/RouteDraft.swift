@@ -41,8 +41,8 @@ actor DraftStore {
 }
 
 enum RouteGenerator {
-    /// Generates a loop with the app's hills/green preferences and stores it as a draft; `regenerate` asks for a different loop than a plain request returns. Must finish within the ~30 s intent budget.
-    static func makeDraft(targetKm: Double, start: ResolvedStart, regenerate: Bool = false) async throws -> RouteDraft {
+    /// Generates a loop with the app's hills/green preferences and stores it as a draft; `regenerate` asks for a different loop than a plain request returns. `timeout` must keep the whole intent within its ~30 s budget.
+    static func makeDraft(targetKm: Double, start: ResolvedStart, regenerate: Bool = false, timeout: TimeInterval = 25) async throws -> RouteDraft {
         let defaults = UserDefaults.standard
         var request = RouteRequest(
             targetDistanceKm: targetKm,
@@ -52,12 +52,7 @@ enum RouteGenerator {
             greenPreference: defaults.double(forKey: "greenPreference")
         )
         if regenerate { request = request.regenerated() }
-        let response = try await RouteService.traced(timeout: 25).generate(request)
-        return try await draft(from: response, targetKm: targetKm, start: start)
-    }
-
-    /// Stores an already generated `response` as a draft, so Regenerate reuses `targetKm` and `start`.
-    static func draft(from response: RouteResponse, targetKm: Double, start: ResolvedStart) async throws -> RouteDraft {
+        let response = try await RouteService.traced(timeout: timeout).generate(request)
         let points = response.resolvedPoints()
         guard !points.isEmpty else { throw RouteDraftError.noGeometry }
         var draft = RouteDraft(

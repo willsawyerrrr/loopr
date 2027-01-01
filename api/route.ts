@@ -1,4 +1,4 @@
-import { DEFAULT_PACES, DEFAULTS, type RouteConfig } from "../src/config.js";
+import { DEFAULTS, mergePaces, type RouteConfig } from "../src/config.js";
 import {
   generateRoute,
   RouteInputError,
@@ -69,18 +69,6 @@ const INVALID_WAYPOINTS = {
   error: "`waypoints` must be `[lon, lat]` pairs (`lon,lat;lon,lat` in a query string)",
 };
 const INVALID_HEADING = { error: "`heading` must be a number of degrees from 0 to 360" };
-
-function mergePaces(overrides: unknown): Record<string, number> {
-  const merged: Record<string, number> = { ...DEFAULT_PACES };
-  if (overrides && typeof overrides === "object") {
-    for (const [phrase, pace] of Object.entries(overrides as Record<string, unknown>)) {
-      if (typeof pace === "number" && Number.isFinite(pace)) {
-        merged[phrase.toLowerCase()] = pace;
-      }
-    }
-  }
-  return merged;
-}
 
 function buildConfig(
   start: [number, number],

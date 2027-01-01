@@ -18,20 +18,17 @@ struct RunsView: View {
     @Bindable private var navigator = AppNavigator.shared
     @State private var state = Phase.loading
     @State private var showSettings = false
-    @State private var showScreenshot = false
 
     var body: some View {
         NavigationStack(path: $navigator.runsPath) {
             content
                 .navigationTitle("Runs")
                 .toolbar {
-                    Button("From screenshot", systemImage: "camera.viewfinder") { showScreenshot = true }
                     Button("Settings", systemImage: "gear") { showSettings = true }
                 }
                 .navigationDestination(for: PlannedRun.self) { RunDetailView(run: $0) }
         }
         .sheet(isPresented: $showSettings, onDismiss: refresh) { SettingsView() }
-        .sheet(isPresented: $showScreenshot) { ScreenshotRouteView() }
         .task { refresh() }
         .onChange(of: scenePhase) { if scenePhase == .active { refresh() } }
         .onReceive(NotificationCenter.default.publisher(for: .EKEventStoreChanged)) { _ in refresh() }
@@ -140,7 +137,6 @@ struct RunDetailView: View {
     @State private var errorMessage: String?
     @State private var showSettings = false
     @State private var editedShape: RouteShape?
-    @State private var showShape = false
 
     init(run: PlannedRun) {
         self.run = run
@@ -203,27 +199,15 @@ struct RunDetailView: View {
                 Section { Label(errorMessage, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
             }
             Section {
-                PreferenceSliders()
-                ShapeRow(shape: shape) { showShape = true }
-                if route == nil {
-                    Button { generate(regenerate: false) } label: {
-                        Label("Generate route", systemImage: "figure.run").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(generating)
-                } else {
-                    Button("Regenerate", systemImage: "arrow.clockwise") { generate(regenerate: true) }
-                        .disabled(generating)
-                }
-                if generating { ProgressView() }
+                RouteOptions(
+                    shape: Binding(get: { shape }, set: { editedShape = $0 }), targetKm: route?.targetDistanceKm,
+                    hasRoute: route != nil, busy: generating
+                ) { generate(regenerate: route != nil) }
             }
         }
         .navigationTitle(run.title)
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showSettings, onDismiss: PendingPaces.shared.reload) { SettingsView() }
-        .sheet(isPresented: $showShape) {
-            ShapeSheet(shape: Binding(get: { shape }, set: { editedShape = $0 }), targetKm: route?.targetDistanceKm)
-        }
     }
 
     private func generate(regenerate: Bool) {
